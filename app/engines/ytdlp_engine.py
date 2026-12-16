@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +72,7 @@ class YtDlpEngine(Engine):
             "noplaylist": True,
             "retries": 5,
             "fragment_retries": 5,
+            "sleep_interval_requests": 1,
             "concurrent_fragment_downloads": 4,
             "http_headers": {"User-Agent": self.settings.user_agent},
             "progress_hooks": [hook],
@@ -178,12 +180,25 @@ class YtDlpEngine(Engine):
         import yt_dlp
 
         dest_dir.mkdir(parents=True, exist_ok=True)
-        opts = self._opts(dest_dir, mode, progress, log)
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-        except Exception as exc:
-            raise EngineError(str(exc)) from exc
+
+        info = None
+        for attempt in range(2):
+            try:
+                with yt_dlp.YoutubeDL(self._opts(dest_dir, mode, progress, log)) as ydl:
+                    info = ydl.extract_info(url, download=True)
+                break
+            except Exception as exc:
+                message = str(exc)
+                transient = any(
+                    marker in message
+                    for marker in ("403", "HTTP Error", "Too Many Requests", "timed out")
+                )
+                if attempt == 0 and transient:
+                    if log:
+                        log(f"requisicao recusada pelo host ({message[:80]}); tentando de novo em 3s")
+                    time.sleep(3)
+                    continue
+                raise EngineError(message) from exc
 
         if not info:
             raise EngineError("Sem informacoes do video.")

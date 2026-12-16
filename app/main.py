@@ -167,9 +167,10 @@ def _run_job(job_id: str, url: str, mode: str) -> None:
             shutil.rmtree(work_dir, ignore_errors=True)
             return
 
-        final_name = f"{job_id}_{safe_filename(result.path.stem)}.mp4"
-        if result.path.suffix.lower() == ".mp3":
-            final_name = f"{job_id}_{safe_filename(result.path.stem)}.mp3"
+        suffix = result.path.suffix.lower()
+        if suffix not in {".mp4", ".webm", ".mkv", ".mov", ".m4v", ".mp3"}:
+            suffix = ".mp4"
+        final_name = f"{job_id}_{safe_filename(result.path.stem)}{suffix}"
         final_path = files_dir / final_name
         shutil.move(str(result.path), final_path)
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -322,9 +323,17 @@ def get_file(job_id: str, request: Request, k: str | None = None) -> FileRespons
     path = Path(job.filepath)
     if not path.is_file():
         raise HTTPException(status_code=410, detail="Arquivo expirado ou removido.")
+    media_types = {
+        ".mp4": "video/mp4",
+        ".webm": "video/webm",
+        ".mkv": "video/x-matroska",
+        ".mov": "video/quicktime",
+        ".m4v": "video/x-m4v",
+        ".mp3": "audio/mpeg",
+    }
     return FileResponse(
         path,
-        media_type="video/mp4" if path.suffix.lower() != ".mp3" else "audio/mpeg",
+        media_type=media_types.get(path.suffix.lower(), "application/octet-stream"),
         filename=job.filename or path.name,
     )
 
