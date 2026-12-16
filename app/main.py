@@ -1,6 +1,16 @@
-"""API do Video Downloader Web (FastAPI)."""
+"""API do DESKMID (FastAPI).
+
+Fluxo: POST /api/analyze -> POST /api/jobs -> GET /api/jobs/{id} -> GET /api/jobs/{id}/file.
+
+Privacidade:
+- nao existe listagem de downloads (GET /api/jobs foi removido);
+- cada job exige uma chave secreta para ser consultado/baixado;
+- o cliente apaga o job (e o arquivo) ao sair da pagina.
+"""
 from __future__ import annotations
 
+import hmac
+import secrets
 import shutil
 import threading
 import time
@@ -37,10 +47,29 @@ MODES = {
     "audio": "Somente audio (MP3 192k)",
 }
 
+# Faixas de qualidade exibidas na interface (o que existe e o que fica apagado).
+QUALITY_TIERS: list[dict[str, Any]] = [
+    {"key": "2160", "label": "4K", "height": 2160},
+    {"key": "1440", "label": "2K", "height": 1440},
+    {"key": "1080", "label": "FULLHD", "height": 1080},
+    {"key": "720", "label": "HD", "height": 720},
+    {"key": "480", "label": "480p", "height": 480},
+]
+
+AUDIO_QUALITY: dict[str, Any] = {
+    "key": "audio",
+    "label": "SOMENTE AUDIO",
+    "available": True,
+}
+
 
 class JobRequest(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
     mode: str = Field(default="max", max_length=16)
+
+
+class AnalyzeRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
 
 
 def _rate_ok(ip: str) -> bool:
@@ -132,6 +161,12 @@ def _run_job(job_id: str, url: str, mode: str) -> None:
             on_log(f"{engine.name} erro inesperado: {exc}")
             continue
 
+        # O cliente pode ter cancelado (saiu da pagina) durante o download.
+        if not jobs.get(job_id):
+            result.path.unlink(missing_ok=True)
+            shutil.rmtree(work_dir, ignore_errors=True)
+            return
+
         final_name = f"{job_id}_{safe_filename(result.path.stem)}.mp4"
         if result.path.suffix.lower() == ".mp3":
             final_name = f"{job_id}_{safe_filename(result.path.stem)}.mp3"
@@ -161,6 +196,32 @@ def _run_job(job_id: str, url: str, mode: str) -> None:
     jobs.update(job_id, status="error", error=last_error, phase="falhou")
 
 
+def _quality_list(heights: list[int]) -> list[dict[str, Any]]:
+    top = max(heights) if heights else 0
+    out: list[dict[str, Any]] = []
+    for tier in QUALITY_TIERS:
+        out.append(
+            {
+                "key": tier["key"],
+                "label": tier["label"],
+                "height": tier["height"],
+                "available": bool(top >= tier["height"]),
+            }
+        )
+    return out
+
+
+def _job_or_404(job_id: str, key: str | None) -> Any:
+    job = jobs.get(job_id)
+    if not job or not key or not hmac.compare_digest(job.key, key):
+        raise HTTPException(status_code=404, detail="Job nao encontrado.")
+    return job
+
+
+def _key_of(request: Request, k: str | None) -> str:
+    return k or request.headers.get("x-deskmid-key") or ""
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {"status": "ok", "version": settings.version, "data_dir": str(settings.data_path)}
@@ -168,7 +229,58 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/engines")
 def engines() -> dict[str, Any]:
-    return {"engines": describe_engines(settings), "modes": MODES}
+    return {"engines": describe_engines(settings), "modes": MODES, "tiers": QUALITY_TIERS}
+
+
+@app.post("/api/analyze")
+def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
+    """Descobre as qualidades disponiveis do link (sem baixar o video)."""
+    ip = _client_ip(request)
+    if not _rate_ok(ip):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto. Tente em instantes.")
+
+    try:
+        url = validate_url(url=payload.url, allow_private_ips=settings.allow_private_ips)
+    except InvalidUrl as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    chain = build_chain(url, settings)
+    if not chain:
+        raise HTTPException(status_code=503, detail="Nenhum motor de download disponivel neste servidor.")
+
+    errors: list[str] = []
+    for engine in chain:
+        try:
+            media = engine.probe(url)
+        except EngineError as exc:
+            errors.append(f"{engine.name}: {exc}")
+            continue
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{engine.name}: {exc}")
+            continue
+
+        heights = [int(h) for h in (media.extra.get("heights") or [])]
+        qualities = _quality_list(heights)
+        if not any(q["available"] for q in qualities):
+            qualities = [dict(q, available=False) for q in qualities]
+        return {
+            "ok": True,
+            "title": media.title or "video",
+            "uploader": media.uploader,
+            "duration": media.duration,
+            "thumbnail": media.thumbnail,
+            "engine": engine.name,
+            "engine_label": engine.label,
+            "max_height": max(heights) if heights else 0,
+            "qualities": qualities,
+            "audio": dict(AUDIO_QUALITY),
+            "domain": domain_of(url),
+        }
+
+    detail = "Nao foi possivel analisar este link."
+    if errors:
+        detail += " " + " | ".join(errors[:3])
+    raise HTTPException(status_code=400, detail=detail)
 
 
 @app.post("/api/jobs", status_code=202)
@@ -183,29 +295,28 @@ def create_job(payload: JobRequest, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     mode = payload.mode if payload.mode in MODES else "max"
-    job = jobs.create(url, mode)
+    key = secrets.token_urlsafe(18)
+    job = jobs.create(url, mode, key=key)
     executor.submit(_run_job, job.id, url, mode)
-    return {"id": job.id, "status": job.status, "url": url, "mode": mode, "domain": domain_of(url)}
-
-
-@app.get("/api/jobs")
-def list_jobs() -> dict[str, Any]:
-    return {"jobs": [job.to_dict() for job in jobs.list()[:50]]}
+    return {
+        "id": job.id,
+        "key": key,
+        "status": job.status,
+        "url": url,
+        "mode": mode,
+        "domain": domain_of(url),
+    }
 
 
 @app.get("/api/jobs/{job_id}")
-def get_job(job_id: str) -> dict[str, Any]:
-    job = jobs.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job nao encontrado.")
+def get_job(job_id: str, request: Request, k: str | None = None) -> dict[str, Any]:
+    job = _job_or_404(job_id, _key_of(request, k))
     return job.to_dict()
 
 
 @app.get("/api/jobs/{job_id}/file")
-def get_file(job_id: str) -> FileResponse:
-    job = jobs.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job nao encontrado.")
+def get_file(job_id: str, request: Request, k: str | None = None) -> FileResponse:
+    job = _job_or_404(job_id, _key_of(request, k))
     if job.status != "done" or not job.filepath:
         raise HTTPException(status_code=409, detail="Arquivo ainda nao pronto.")
     path = Path(job.filepath)
@@ -219,13 +330,17 @@ def get_file(job_id: str) -> FileResponse:
 
 
 @app.delete("/api/jobs/{job_id}")
-def delete_job(job_id: str) -> dict[str, Any]:
-    job = jobs.get(job_id)
-    if not job:
-        raise HTTPException(status_code=404, detail="Job nao encontrado.")
-    if job.filepath:
-        Path(job.filepath).unlink(missing_ok=True)
-    jobs.update(job_id, filepath="", filename="")
+def delete_job(job_id: str, request: Request, k: str | None = None) -> dict[str, Any]:
+    _job_or_404(job_id, _key_of(request, k))
+    jobs.remove(job_id)
+    return {"ok": True}
+
+
+@app.post("/api/jobs/{job_id}/purge")
+def purge_job(job_id: str, request: Request, k: str | None = None) -> dict[str, Any]:
+    """Chamado pelo navegador ao sair da pagina: apaga o arquivo imediatamente."""
+    _job_or_404(job_id, _key_of(request, k))
+    jobs.remove(job_id)
     return {"ok": True}
 
 

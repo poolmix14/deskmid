@@ -111,6 +111,14 @@ class YtDlpEngine(Engine):
         return max(candidates, key=lambda p: p.stat().st_size)
 
     @staticmethod
+    def _heights(info: dict[str, Any]) -> list[int]:
+        """Alturas (em pixels) realmente disponiveis no link."""
+        found = {int(f.get("height") or 0) for f in (info.get("formats") or []) if f.get("height")}
+        if info.get("height"):
+            found.add(int(info["height"]))
+        return sorted((h for h in found if h > 0), reverse=True)
+
+    @staticmethod
     def _info_to_media(info: dict[str, Any], url: str, mode: str) -> MediaInfo:
         quality = ""
         if mode == "audio":
@@ -127,7 +135,11 @@ class YtDlpEngine(Engine):
             filesize=int(info.get("filesize") or info.get("filesize_approx") or 0),
             quality=quality,
             source_url=url,
-            extra={"id": info.get("id"), "webpage_url": info.get("webpage_url")},
+            extra={
+                "id": info.get("id"),
+                "webpage_url": info.get("webpage_url"),
+                "heights": YtDlpEngine._heights(info),
+            },
         )
 
     # ---------- API ----------

@@ -57,12 +57,22 @@ docker compose up --build -f docker-compose.browser.yml   # + fallback do Facebo
 | Método | Rota | Descrição |
 |---|---|---|
 | `GET` | `/api/health` | status do serviço |
-| `GET` | `/api/engines` | motores disponíveis e qualidade模式 |
-| `POST` | `/api/jobs` | cria download `{url, mode}` → `{id}` |
-| `GET` | `/api/jobs/{id}` | progresso, log, metadados |
-| `GET` | `/api/jobs/{id}/file` | baixa o arquivo |
-| `DELETE` | `/api/jobs/{id}` | apaga o arquivo |
+| `GET` | `/api/engines` | motores disponíveis e qualidades |
+| `POST` | `/api/analyze` | analisa o link e devolve as qualidades disponíveis |
+| `POST` | `/api/jobs` | cria download `{url, mode}` → `{id, key}` |
+| `GET` | `/api/jobs/{id}?k=KEY` | progresso, log, metadados |
+| `GET` | `/api/jobs/{id}/file?k=KEY` | baixa o arquivo |
+| `DELETE` | `/api/jobs/{id}?k=KEY` | apaga o job e o arquivo |
+| `POST` | `/api/jobs/{id}/purge?k=KEY` | apaga na hora (chamado ao sair da página) |
 | `GET` | `/api/docs` | documentação interativa (OpenAPI) |
+
+## Privacidade
+
+- **Não existe lista de downloads**: a rota de listagem foi removida da API.
+- Cada job nasce com uma **chave secreta**: sem ela ninguem consulta nem baixa o arquivo.
+- Ao sair da página o navegador chama `POST /api/jobs/{id}/purge` e o servidor apaga o arquivo na hora.
+- TTL de 30 min como rede de segurança (arquivo órfão também é apagado).
+- Para baixar de novo é preciso **analisar** o link novamente.
 
 `mode`: `max` (máxima), `2160`, `1440`, `1080`, `720`, `480`, `audio` (MP3 192k).
 

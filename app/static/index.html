@@ -7,41 +7,52 @@
 <style>
   :root{
     --bg:#0b0d12; --card:#12151d; --line:#232838; --txt:#e8ecf5; --mut:#96a0b8;
-    --acc:#5b8cff; --acc2:#00d4a7; --err:#ff5d6c; --ok:#35d07f;
+    --acc:#5b8cff; --acc2:#00d4a7; --ok:#35d07f; --err:#ff5d6c; --input:#0d1018;
   }
   *{box-sizing:border-box}
   body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1b2540 0%,var(--bg) 55%) no-repeat,var(--bg);
-    color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
-  .wrap{max-width:920px;margin:0 auto;padding:32px 18px 80px}
-  header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
-  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--acc2));
-    display:grid;place-items:center;font-weight:800}
-  h1{font-size:20px;margin:0} .sub{color:var(--mut);font-size:13px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
-  .row{display:flex;gap:10px;flex-wrap:wrap}
-  input[type=url],select{flex:1;min-width:240px;background:#0d1017;border:1px solid var(--line);color:var(--txt);
-    padding:13px 14px;border-radius:12px;font-size:15px;outline:none}
-  input[type=url]:focus,select:focus{border-color:var(--acc)}
-  button{background:linear-gradient(135deg,var(--acc),#7a5bff);color:#fff;border:0;padding:13px 22px;
-    border-radius:12px;font-weight:700;font-size:15px;cursor:pointer}
-  button.ghost{background:#1b2030;color:var(--txt);border:1px solid var(--line)}
-  button:disabled{opacity:.55;cursor:not-allowed}
-  .bar{height:9px;background:#0d1017;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:12px 0 8px}
-  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .35s}
-  .meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px}
-  .tag{background:#0d1017;border:1px solid var(--line);padding:3px 9px;border-radius:99px;font-size:12px}
-  .log{margin-top:10px;max-height:150px;overflow:auto;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--mut);
-    background:#0a0c11;border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap}
-  .jobs{display:grid;gap:10px}
-  .job{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f121a}
-  .job .t{font-weight:600;margin-bottom:4px;word-break:break-word}
-  .err{color:var(--err)} .ok{color:var(--ok)}
-  a.dl{display:inline-block;margin-top:8px;color:var(--acc2);text-decoration:none;font-weight:600}
-  .note{color:var(--mut);font-size:12.5px}
-  .pill{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
-  .pill.a{border-color:#2b6f55;color:var(--ok)} .pill.n{border-color:#5a2b32;color:var(--err)}
-  a.brand{color:var(--txt);text-decoration:none}
-  footer{color:var(--mut);font-size:12px;text-align:center;margin-top:26px}
+    color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:26px 16px 60px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--acc),var(--acc2));
+    display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;box-shadow:0 8px 24px rgba(91,140,255,.25)}
+  h1{margin:0;font-size:24px;letter-spacing:.5px;display:flex;align-items:baseline;gap:8px}
+  h1 .by{font-size:12px;font-weight:400;color:var(--mut);letter-spacing:0}
+  .sub{margin:2px 0 0;color:var(--mut);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+  .link{width:100%;height:58px;border-radius:12px;border:1px solid var(--line);background:var(--input);
+    color:var(--txt);padding:0 16px;font-size:18px;font-weight:600;letter-spacing:.4px;outline:none}
+  .link:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(91,140,255,.15)}
+  .link::placeholder{color:#5d6b8a;text-transform:uppercase}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--mut);background:#0e121a}
+  .spacer{flex:1}
+  .btn{border:0;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;
+    background:var(--acc);color:#fff;box-shadow:0 8px 20px rgba(91,140,255,.25)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .btn.ghost{background:#1b2030;color:var(--txt);box-shadow:none}
+  .msg{margin-top:10px;font-size:13px;color:var(--mut);min-height:18px}
+  .msg.err{color:var(--err)}
+  .vtitle{font-size:17px;font-weight:600}
+  .vuploader{color:var(--mut);font-weight:400;font-size:14px}
+  .status{font-size:14px;font-weight:600}
+  .status.ok{color:var(--ok)}
+  .status.err{color:var(--err)}
+  .status.work{color:var(--acc)}
+  .bar{height:6px;border-radius:99px;background:#1d2230;overflow:hidden;margin:12px 0 14px}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .35s ease}
+  .qrow{gap:14px}
+  .badge{border:1px solid rgba(0,212,167,.5);color:var(--acc2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+  .quals{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .q{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;letter-spacing:.4px;cursor:pointer;color:var(--txt)}
+  .q input{accent-color:var(--acc);width:14px;height:14px;cursor:pointer}
+  .q.off{opacity:.32;cursor:not-allowed;text-decoration:line-through}
+  .q.off input{cursor:not-allowed}
+  .q.audio{margin-left:auto}
+  .info{margin:14px 0 14px;background:#0d1018;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-size:12.5px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+  .note{border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:12.5px}
 </style>
 </head>
 <body>
@@ -49,62 +60,98 @@
   <header>
     <div class="logo">D</div>
     <div>
-      <h1>DESKMID</h1>
-      <div class="sub">Baixador de vídeo · YouTube, Instagram, TikTok e Facebook — qualidade máxima, sem login</div>
+      <h1>DESKMID <span class="by">By Pool</span></h1>
+      <p class="sub">Baixador de vídeo · YouTube, Instagram, TikTok e Facebook — qualidade máxima, sem login</p>
     </div>
   </header>
 
-  <div class="card">
+  <section class="card">
+    <input id="url" class="link" placeholder="LINK AQUI" autocomplete="off" spellcheck="false" />
     <div class="row">
-      <input id="url" type="url" placeholder="Cole o link do vídeo (YouTube, Reel, TikTok, Facebook...)" />
-      <select id="mode">
-        <option value="max">Máxima qualidade</option>
-        <option value="2160">Até 4K</option>
-        <option value="1440">Até 1440p</option>
-        <option value="1080">Até 1080p</option>
-        <option value="720">Até 720p</option>
-        <option value="480">Até 480p</option>
-        <option value="audio">Somente áudio (MP3)</option>
-      </select>
-      <button id="go">Baixar</button>
+      <span class="chip" id="engines">motores ativos: yt-dlp + browser-fdownloader</span>
+      <span class="chip" id="ttl">arquivos apagados ao sair da página</span>
+      <span class="spacer"></span>
+      <button id="analyze" class="btn">Analisar</button>
     </div>
-    <div class="meta" style="margin-top:12px">
-      <span class="tag" id="engines">motores: carregando...</span>
-      <span class="tag">arquivos expiram em <span id="ttl">30</span> min</span>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div>
+      <span class="vtitle" id="vtitle">video</span>
+      <span class="vuploader" id="vuploader"></span>
+      <span class="status" id="status"></span>
     </div>
-  </div>
-
-  <div class="card" id="current" style="display:none">
-    <div class="t" id="ctitle">processando...</div>
-    <div class="bar"><i id="cbar"></i></div>
-    <div class="meta">
-      <span id="cphase">—</span><span id="cspeed"></span><span id="ceta"></span>
-      <span id="cengine" class="pill"></span><span id="cquality" class="pill"></span>
+    <div class="bar"><i id="barfill"></i></div>
+    <div class="row qrow">
+      <span class="badge" id="engine">yt-dlp</span>
+      <div class="quals" id="quals"></div>
+      <label class="q audio" id="qaudio">
+        <input type="radio" name="q" value="audio" /> SOMENTE AUDIO
+      </label>
     </div>
-    <div class="log" id="clog"></div>
-    <a class="dl" id="cdl" style="display:none" download>⬇ Baixar arquivo</a>
-  </div>
+    <div class="info" id="info"></div>
+    <button id="dl" class="btn" disabled>Download</button>
+  </section>
 
-  <div class="card">
-    <div class="t" style="font-weight:600;margin-bottom:10px">Downloads recentes</div>
-    <div class="jobs" id="jobs"><div class="note">Nada ainda.</div></div>
+  <div class="note">
+    Baixe apenas conteúdo que você possui ou tem autorização para usar. O servidor remove os arquivos
+    automaticamente quando você sai da página. Conteúdo privado ou protegido por DRM não é contornado.
   </div>
-
-  <div class="card note">
-    Baixe apenas conteúdo que você possui ou tem autorização para usar. O servidor remove os arquivos automaticamente.
-    Conteúdo privado ou protegido por DRM não é contornado.
-  </div>
-
-  <footer>DESKMID · Multi-motor: <b>yt-dlp</b> + <b>navegador (fdownloader)</b> como fallback automático</footer>
 </div>
 
 <script>
-const API = window.API_BASE || '';
 const $ = (id) => document.getElementById(id);
-let timer = null;
+let API = '';
+let JOB = null;          // { id, key }
+let TIMER = null;
+let PICK = '';           // qualidade escolhida
+let URL_ATUAL = '';
+let READY = false;       // arquivo pronto para baixar
+
+function setMsg(text, isErr) {
+  const m = $('msg');
+  m.textContent = text || '';
+  m.className = isErr ? 'msg err' : 'msg';
+}
+
+function setStatus(text, kind) {
+  const s = $('status');
+  s.textContent = text || '';
+  s.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+function setBar(pct) {
+  $('barfill').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+}
+
+async function alive(base) {
+  if (!base && location.protocol.indexOf('http') !== 0) return false;
+  try {
+    const r = await fetch(base + '/api/health', { cache: 'no-store' });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+async function resolveApi() {
+  const q = new URLSearchParams(location.search).get('api');
+  if (q) return q;
+  if (await alive('')) return '';
+  try {
+    const r = await fetch('api.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.api && await alive(j.api)) return j.api;
+    }
+  } catch (e) {}
+  const v = window.prompt
+    ? window.prompt('URL da API do backend do DESKMID (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com')
+    : '';
+  return v || '';
+}
 
 async function api(path, opts) {
-  const r = await fetch(API + path, opts);
+  const r = await fetch(API + path, opts || {});
   if (!r.ok) {
     let msg = r.statusText;
     try { const j = await r.json(); msg = j.detail || msg; } catch (e) {}
@@ -113,92 +160,183 @@ async function api(path, opts) {
   return r.json();
 }
 
-async function loadEngines() {
+function stopPolling() {
+  if (TIMER) { clearTimeout(TIMER); TIMER = null; }
+}
+
+function purgeJob() {
+  stopPolling();
+  if (!JOB) return;
+  const u = API + '/api/jobs/' + JOB.id + '/purge?k=' + encodeURIComponent(JOB.key);
   try {
-    const d = await api('/api/engines');
-    const on = d.engines.filter(e => e.available).map(e => e.name);
-    $('engines').textContent = 'motores ativos: ' + (on.join(' + ') || 'nenhum');
-    $('ttl').textContent = '30';
-  } catch (e) { $('engines').textContent = 'servidor offline'; }
+    if (navigator.sendBeacon) navigator.sendBeacon(u);
+    else fetch(u, { method: 'POST', keepalive: true });
+  } catch (e) {}
+  JOB = null;
 }
 
-function fmtBytes(b) {
-  if (!b) return '—';
-  const u = ['B','KB','MB','GB']; let i = 0; let v = b;
-  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return v.toFixed(1) + ' ' + u[i];
+function selectedQuality() {
+  const el = document.querySelector('input[name=q]:checked');
+  return el ? el.value : '';
 }
 
-async function start() {
+function renderQualities(list, audio) {
+  const box = $('quals');
+  box.innerHTML = '';
+  let best = '';
+  list.forEach((q) => {
+    const label = document.createElement('label');
+    label.className = 'q' + (q.available ? '' : ' off');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'q';
+    input.value = q.key;
+    input.disabled = !q.available;
+    if (q.available && !best) best = q.key;
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' ' + q.label));
+    label.addEventListener('change', onPick);
+    box.appendChild(label);
+  });
+
+  const audioLabel = $('qaudio');
+  const audioInput = audioLabel.querySelector('input');
+  audioInput.disabled = false;
+  audioLabel.className = 'q audio';
+  audioLabel.style.textDecoration = 'none';
+  audioLabel.style.opacity = '1';
+  audioLabel.title = 'o audio sempre existe';
+  if (!best) {
+    audioInput.checked = true;
+    best = 'audio';
+  }
+  PICK = best;
+  onPick();
+}
+
+function onPick() {
+  PICK = selectedQuality();
+  READY = false;
+  $('dl').disabled = !PICK;
+  $('dl').textContent = 'Download';
+}
+
+function engineLabel(name) {
+  if (name === 'browser-fdownloader') return 'navegador + fdownloader.net';
+  return 'yt-dlp (multiplataforma)';
+}
+
+async function analisar() {
   const url = $('url').value.trim();
-  if (!url) return;
-  $('go').disabled = true;
-  $('current').style.display = 'block';
-  $('ctitle').textContent = 'iniciando...';
-  $('cbar').style.width = '0%';
-  $('clog').textContent = '';
+  if (!url) { setMsg('Cole o link do vídeo.', true); return; }
+
+  purgeJob();                 // comeca um novo job e apaga o anterior
+  PICK = '';
+  READY = false;
+  $('dl').disabled = true;
+  $('quals').innerHTML = '';
+  setBar(0);
+  setStatus('analisando…', 'work');
+  setMsg('');
+  $('result').hidden = false;
+
   try {
-    const job = await api('/api/jobs', {
+    const d = await api('/api/analyze', {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({url: url, mode: $('mode').value})
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url })
     });
-    poll(job.id);
+    URL_ATUAL = url;
+    $('vtitle').textContent = d.title || 'video';
+    $('vuploader').textContent = d.uploader ? 'by ' + d.uploader : '';
+    $('engine').textContent = d.engine;
+    renderQualities(d.qualities || [], d.audio);
+    const infos = ['motor ' + d.engine + ': ' + engineLabel(d.engine)];
+    if (d.max_height) infos.push('qualidade máxima disponível: ' + d.max_height + 'p');
+    infos.push('o áudio (MP3 192k) está sempre disponível');
+    $('info').textContent = infos.join('\n');
+    setStatus('✓ analisado', 'ok');
+    setBar(100);
+    setMsg('Escolha a qualidade e clique em Download.');
   } catch (e) {
-    $('ctitle').innerHTML = '<span class="err">' + e.message + '</span>';
-    $('go').disabled = false;
+    setStatus('erro', 'err');
+    setMsg(e.message || 'Falha ao analisar o link.', true);
   }
 }
 
-function poll(id) {
-  if (timer) clearInterval(timer);
-  timer = setInterval(async () => {
-    let j;
-    try { j = await api('/api/jobs/' + id); } catch (e) { return; }
-    $('ctitle').textContent = j.title || j.url;
-    $('cbar').style.width = (j.progress || 0) + '%';
-    $('cphase').textContent = j.phase || '—';
-    $('cspeed').textContent = j.speed || '';
-    $('ceta').textContent = j.eta ? 'restam ' + j.eta : '';
-    $('cengine').textContent = j.engine || '';
-    $('cengine').className = 'pill ' + (j.engine ? 'a' : '');
-    $('cquality').textContent = j.quality || '';
-    $('clog').textContent = (j.log || []).join('\n');
-    $('clog').scrollTop = $('clog').scrollHeight;
-
-    if (j.status === 'done') {
-      clearInterval(timer);
-      $('go').disabled = false;
-      $('cdl').style.display = 'inline-block';
-      $('cdl').href = API + '/api/jobs/' + id + '/file';
-      $('ctitle').innerHTML = j.title + ' <span class="ok">✓ pronto</span>';
-    } else if (j.status === 'error') {
-      clearInterval(timer);
-      $('go').disabled = false;
-      $('ctitle').innerHTML = '<span class="err">falhou: ' + (j.error || 'erro') + '</span>';
-    }
-  }, 900);
-}
-
-async function refreshJobs() {
+async function baixar() {
+  if (READY && JOB) {
+    window.location.href = API + '/api/jobs/' + JOB.id + '/file?k=' + encodeURIComponent(JOB.key);
+    return;
+  }
+  if (!PICK) { setMsg('Escolha uma qualidade.', true); return; }
+  setMsg('');
+  setStatus('iniciando…', 'work');
+  setBar(2);
   try {
-    const d = await api('/api/jobs');
-    const box = $('jobs');
-    if (!d.jobs.length) { box.innerHTML = '<div class="note">Nada ainda.</div>'; return; }
-    box.innerHTML = d.jobs.map(j => {
-      const status = j.status === 'done' ? '<span class="ok">pronto</span>'
-        : j.status === 'error' ? '<span class="err">erro</span>' : j.phase;
-      const dl = j.status === 'done' ? '<a class="dl" href="' + API + '/api/jobs/' + j.id + '/file" download>⬇ baixar</a>' : '';
-      return '<div class="job"><div class="t">' + (j.title || j.url) + '</div>'
-        + '<div class="meta"><span>' + status + '</span><span>' + (j.quality || '') + '</span>'
-        + '<span>' + fmtBytes(j.filesize) + '</span><span>' + (j.engine || '') + '</span></div>' + dl + '</div>';
-    }).join('');
-  } catch (e) {}
+    const r = await api('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: URL_ATUAL, mode: PICK })
+    });
+    JOB = { id: r.id, key: r.key };
+    poll();
+  } catch (e) {
+    setStatus('erro', 'err');
+    setMsg(e.message || 'Falha ao iniciar o download.', true);
+  }
 }
 
-$('go').addEventListener('click', start);
-$('url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-loadEngines(); refreshJobs(); setInterval(refreshJobs, 5000);
+async function poll() {
+  if (!JOB) return;
+  try {
+    const j = await api('/api/jobs/' + JOB.id + '?k=' + encodeURIComponent(JOB.key));
+    setBar(j.progress || 0);
+    if (j.status === 'done') {
+      READY = true;
+      setStatus('✓ pronto', 'ok');
+      setBar(100);
+      $('dl').disabled = false;
+      $('dl').textContent = 'Download';
+      const linhas = [];
+      if (j.engine) linhas.push('motor ' + j.engine + ': ' + engineLabel(j.engine));
+      if (j.filename) linhas.push('concluído com ' + j.engine + ': ' + j.filename);
+      if (j.quality) linhas.push('qualidade: ' + j.quality);
+      if (j.filesize) linhas.push('tamanho: ' + Math.round(j.filesize / 1048576 * 10) / 10 + ' MB');
+      $('info').textContent = linhas.join('\n');
+      setMsg('Arquivo temporário: ele é apagado do servidor quando você sair desta página.');
+      return;
+    }
+    if (j.status === 'error') {
+      setStatus('erro', 'err');
+      setMsg(j.error || 'Falha no download.', true);
+      return;
+    }
+    setStatus((j.phase || 'baixando') + ' ' + Math.round(j.progress || 0) + '%', 'work');
+    TIMER = setTimeout(poll, 1500);
+  } catch (e) {
+    setStatus('erro', 'err');
+    setMsg(e.message || 'Erro ao consultar o download.', true);
+  }
+}
+
+$('analyze').addEventListener('click', analisar);
+$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') analisar(); });
+$('dl').addEventListener('click', baixar);
+window.addEventListener('pagehide', purgeJob);
+window.addEventListener('beforeunload', purgeJob);
+
+(async function boot() {
+  API = await resolveApi();
+  try {
+    const d = await api('/api/engines');
+    const on = d.engines.filter((e) => e.available).map((e) => e.name);
+    $('engines').textContent = 'motores ativos: ' + (on.join(' + ') || 'nenhum');
+    $('ttl').textContent = 'arquivos apagados ao sair da página';
+  } catch (e) {
+    $('engines').textContent = 'servidor offline';
+  }
+})();
 </script>
 </body>
 </html>

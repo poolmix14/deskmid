@@ -9,6 +9,9 @@ import httpx
 from .base import DownloadResult, Engine, EngineError, LogCb, MediaInfo, ProgressCb
 
 
+MODE_HEIGHTS = {"2160": 2160, "1440": 1440, "1080": 1080, "720": 720, "480": 480}
+
+
 class BrowserEngine(Engine):
     name = "browser-fdownloader"
     label = "Navegador + fdownloader.net (Facebook sem login)"
@@ -31,6 +34,79 @@ class BrowserEngine(Engine):
     def supports(self, url: str) -> bool:
         low = url.lower()
         return any(host in low for host in self.FACEBOOK_HOSTS)
+
+    def probe(self, url: str) -> MediaInfo:
+        """Le as qualidades oferecidas pelo fdownloader (sem baixar o video)."""
+        if not self.available():
+            raise EngineError("Playwright nao instalado.")
+        from playwright.sync_api import sync_playwright
+
+        ua = self.settings.user_agent
+        with sync_playwright() as pw:
+            launch_kwargs = {
+                "headless": True,
+                "args": ["--disable-blink-features=AutomationControlled", "--no-sandbox"],
+            }
+            exe = self._executable()
+            if exe:
+                launch_kwargs["executable_path"] = exe
+            browser = pw.chromium.launch(**launch_kwargs)
+            try:
+                ctx = browser.new_context(
+                    user_agent=ua, locale="pt-BR", viewport={"width": 1366, "height": 900}
+                )
+                page = ctx.new_page()
+                page.goto(self.settings.fdownloader_url, wait_until="domcontentloaded", timeout=60_000)
+                page.wait_for_timeout(1500)
+                field = page.locator(
+                    'input[placeholder*="Insira"], input[placeholder*="Insert"], input[type="text"]'
+                ).first
+                field.wait_for(state="visible", timeout=20_000)
+                field.fill(url)
+                page.locator('button:has-text("Baixar"), button:has-text("Download")').first.click()
+                selector = 'a[href*="download?token="], a[href*="snapcdn.app/download"]'
+                page.wait_for_selector(selector, timeout=self.settings.fdownloader_wait_ms)
+                rows = page.eval_on_selector_all(
+                    selector,
+                    "els => els.map(e => (e.closest('tr') || e.parentElement || {}).innerText || '')",
+                )
+                title = ""
+                noise = ("downloader", "aplicativo", "android", "play store", "baixe agora")
+                for sel in ('[class*="video-title"]', '[class*="video_title"]', "h1", "h2", "h3"):
+                    try:
+                        texts = page.locator(sel).all_inner_texts()
+                    except Exception:
+                        texts = []
+                    for item in texts:
+                        item = (item or "").strip()
+                        low = item.lower()
+                        if 3 < len(item) < 200 and not any(word in low for word in noise):
+                            title = item
+                            break
+                    if title:
+                        break
+                if not title:
+                    try:
+                        title = page.title()
+                    except Exception:
+                        title = ""
+            finally:
+                browser.close()
+
+        heights: list[int] = []
+        for row in rows:
+            match = re.search(r"(\d{3,4})\s*[pP]", row or "")
+            if match:
+                height = int(match.group(1))
+                if height not in heights:
+                    heights.append(height)
+        heights.sort(reverse=True)
+        return MediaInfo(
+            title=title or "facebook_video",
+            uploader="facebook",
+            source_url=url,
+            extra={"heights": heights},
+        )
 
     def _executable(self):
         path = self.settings.chromium_path
@@ -90,13 +166,24 @@ class BrowserEngine(Engine):
         if not links:
             raise EngineError("fdownloader nao retornou link de download.")
 
-        def score(item: dict) -> int:
-            match = re.search(r"(\d{3,4})\s*p", item.get("row", "") or "")
-            q = int(match.group(1)) if match else 0
-            return q * 10 + (1 if "HD" in (item.get("row") or "") else 0)
+        def height_of(item: dict) -> int:
+            match = re.search(r"(\d{3,4})\s*[pP]", item.get("row", "") or "")
+            return int(match.group(1)) if match else 0
 
-        best = sorted(links, key=score, reverse=True)[0]
-        quality = (best.get("row") or "").strip().split("\n")[0] or ""
+        def score(item: dict) -> int:
+            return height_of(item) * 10 + (1 if "HD" in (item.get("row") or "") else 0)
+
+        # respeita a qualidade escolhida na interface
+        target = MODE_HEIGHTS.get(mode)
+        pool = links
+        if target:
+            exact = [i for i in links if height_of(i) == target]
+            lower = [i for i in links if 0 < height_of(i) <= target]
+            pool = exact or lower or links
+        best = sorted(pool, key=score, reverse=True)[0]
+        row_text = (best.get("row") or "").strip()
+        match = re.search(r"(\d{3,4}\s*[pP](?:\s*\([A-Za-z]+\))?)", row_text)
+        quality = match.group(1) if match else (row_text.split("\n")[0] if row_text else "")
         if log:
             log(f"fdownloader: {quality}")
 
