@@ -8,6 +8,10 @@
 | **browser-fdownloader** | Facebook (reels/videos públicos) | navegador real + fdownloader.net, **sem login** |
 
 Se o primeiro motor falhar, o app tenta o próximo sozinho. O arquivo é exposto por HTTP e apagado automaticamente depois do TTL.
+**Links**
+- Demo (GitHub Pages): https://poolmix14.github.io/deskmid/
+- Repositório: https://github.com/poolmix14/deskmid
+- A UI do Pages pede a URL da API na primeira visita (ou use ?api=https://sua-api.com).
 
 ---
 
