@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile          # troque por Dockerfile.browser para o fallback do Facebook
-    image: video-downloader-web
+    image: deskmid
     ports:
       - "8000:8000"
     environment:
@@ -15,8 +15,8 @@ services:
       RATE_LIMIT_PER_MIN: "10"
       ALLOW_ORIGINS: "*"
     volumes:
-      - downloader-data:/data
+      - deskmid-data:/data
     restart: unless-stopped
 
 volumes:
-  downloader-data:
+  deskmid-data:

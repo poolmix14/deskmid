@@ -6,16 +6,16 @@
 <script>
 (function(){
   var p = new URLSearchParams(location.search).get('api');
-  if (p) localStorage.setItem('vdw_api', p);
-  var v = localStorage.getItem('vdw_api');
+  if (p) localStorage.setItem('deskmid_api', p);
+  var v = localStorage.getItem('deskmid_api');
   if (!v) {
-    v = window.prompt ? window.prompt('URL da API do backend (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com') : '';
-    if (v) localStorage.setItem('vdw_api', v);
+    v = window.prompt ? window.prompt('URL da API do backend do DESKMID (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com') : '';
+    if (v) localStorage.setItem('deskmid_api', v);
   }
   window.API_BASE = v || '';
 })();
 </script>
-<title>Video Downloader Web</title>
+<title>DESKMID</title>
 <style>
   :root{
     --bg:#0b0d12; --card:#12151d; --line:#232838; --txt:#e8ecf5; --mut:#96a0b8;
@@ -59,10 +59,10 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="logo">V</div>
+    <div class="logo">D</div>
     <div>
-      <h1>Video Downloader Web</h1>
-      <div class="sub">YouTube · Instagram · TikTok · Facebook — qualidade máxima, sem login</div>
+      <h1>DESKMID</h1>
+      <div class="sub">Baixador de vídeo · YouTube, Instagram, TikTok e Facebook — qualidade máxima, sem login</div>
     </div>
   </header>
 
@@ -107,7 +107,7 @@
     Conteúdo privado ou protegido por DRM não é contornado.
   </div>
 
-  <footer>Multi-motor: <b>yt-dlp</b> + <b>navegador (fdownloader)</b> como fallback automático</footer>
+  <footer>DESKMID · Multi-motor: <b>yt-dlp</b> + <b>navegador (fdownloader)</b> como fallback automático</footer>
 </div>
 
 <script>

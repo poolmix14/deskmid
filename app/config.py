@@ -22,7 +22,7 @@ def _int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = os.getenv("APP_NAME", "Video Downloader Web")
+    app_name: str = os.getenv("APP_NAME", "DESKMID")
     version: str = "1.0.0"
 
     data_dir: str = os.getenv("DATA_DIR", "./data")

@@ -23,7 +23,7 @@ def test_engines_endpoint():
 def test_index_served():
     r = client.get("/")
     assert r.status_code == 200
-    assert "Video Downloader" in r.text
+    assert "DESKMID" in r.text
 
 
 def test_reject_non_http_url():

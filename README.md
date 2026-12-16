@@ -1,6 +1,6 @@
-# Video Downloader Web
+# DESKMID
 
-App web para baixar vídeos dos links que você mandar, na **qualidade máxima disponível**, usando múltiplos motores com fallback automático.
+**DESKMID** é um app web para baixar vídeos dos links que você mandar, na **qualidade máxima disponível**, usando múltiplos motores com fallback automático.
 
 | Motor | Onde funciona | Observação |
 |---|---|---|
@@ -77,7 +77,7 @@ git init
 git add .
 git commit -m "feat: app web multi-motor para download de video"
 git branch -M main
-git remote add origin https://github.com/<seu-usuario>/<repo>.git
+git remote add origin https://github.com/<seu-usuario>/deskmid.git
 git push -u origin main
 ```
 
