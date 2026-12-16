@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+data/
+cookies.txt
+node_modules/
+.pytest_cache/
+.DS_Store

@@ -1,0 +1,191 @@
+"""Motor yt-dlp: YouTube, Instagram, TikTok, Twitter/X, Reddit, Vimeo e centenas de outros."""
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Any
+
+from .base import DownloadResult, Engine, EngineError, LogCb, MediaInfo, ProgressCb
+
+FORMATS: dict[str, str] = {
+    "max": "bv*+ba/b",
+    "2160": "bv*[height<=2160]+ba/b[height<=2160]/b",
+    "1440": "bv*[height<=1440]+ba/b[height<=1440]/b",
+    "1080": "bv*[height<=1080]+ba/b[height<=1080]/b",
+    "720": "bv*[height<=720]+ba/b[height<=720]/b",
+    "480": "bv*[height<=480]+ba/b[height<=480]/b",
+    "audio": "bestaudio/best",
+}
+
+VIDEO_EXTS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
+AUDIO_EXTS = {".mp3", ".m4a", ".opus", ".wav", ".aac"}
+IGNORE_SUFFIXES = (".part", ".ytdl", ".temp", ".webp")
+
+
+class YtDlpEngine(Engine):
+    name = "yt-dlp"
+    label = "yt-dlp (multiplataforma)"
+
+    def __init__(self, settings) -> None:
+        super().__init__(settings)
+        self._yt_dlp = None
+
+    def available(self) -> bool:
+        if self._yt_dlp is not None:
+            return True
+        try:
+            import yt_dlp  # noqa: F401
+        except Exception:
+            return False
+        self._yt_dlp = yt_dlp
+        return True
+
+    def supports(self, url: str) -> bool:
+        return url.startswith(("http://", "https://"))
+
+    # ---------- helpers ----------
+    def _opts(self, dest: Path, mode: str, progress: ProgressCb | None, log: LogCb | None) -> dict[str, Any]:
+        def hook(status: dict[str, Any]) -> None:
+            if not progress:
+                return
+            if status.get("status") == "downloading":
+                total = status.get("total_bytes") or status.get("total_bytes_estimate") or 0
+                done = status.get("downloaded_bytes") or 0
+                pct = (done / total * 100) if total else 0.0
+                speed = status.get("speed") or 0
+                eta = status.get("eta") or 0
+                speed_txt = f"{speed / 1024 / 1024:.1f} MB/s" if speed else ""
+                eta_txt = f"{int(eta) // 60:02d}:{int(eta) % 60:02d}" if eta else ""
+                progress(min(99.0, pct), speed_txt, eta_txt, "baixando")
+            elif status.get("status") == "finished":
+                progress(99.0, "", "", "finalizando")
+
+        opts: dict[str, Any] = {
+            "format": FORMATS.get(mode, FORMATS["max"]),
+            "merge_output_format": "mp4/mkv",
+            "outtmpl": str(dest / "%(id)s.%(ext)s"),
+            "paths": {"home": str(dest)},
+            "quiet": True,
+            "no_warnings": True,
+            "noprogress": True,
+            "noplaylist": True,
+            "retries": 5,
+            "fragment_retries": 5,
+            "concurrent_fragment_downloads": 4,
+            "http_headers": {"User-Agent": self.settings.user_agent},
+            "progress_hooks": [hook],
+            "max_filesize": self.settings.max_bytes,
+            "windowsfilenames": True,
+            "overwrites": True,
+        }
+        if mode == "audio":
+            opts["postprocessors"] = [
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
+            ]
+        cookie_file = getattr(self.settings, "cookies_file", "")
+        if cookie_file and Path(cookie_file).is_file():
+            opts["cookiefile"] = cookie_file
+            if log:
+                log(f"usando cookies de {cookie_file}")
+        if not shutil.which("ffmpeg"):
+            if log:
+                log("aviso: ffmpeg nao encontrado no PATH (merge/convert podem falhar)")
+        return opts
+
+    @staticmethod
+    def _final_file(dest: Path, mode: str) -> Path:
+        candidates = [
+            p for p in dest.iterdir()
+            if p.is_file() and not p.name.lower().endswith(IGNORE_SUFFIXES)
+        ]
+        if mode == "audio":
+            preferred = [p for p in candidates if p.suffix.lower() in AUDIO_EXTS]
+            if preferred:
+                candidates = preferred
+        else:
+            preferred = [p for p in candidates if p.suffix.lower() in VIDEO_EXTS]
+            if preferred:
+                candidates = preferred
+        if not candidates:
+            raise EngineError("Download terminou sem gerar arquivo.")
+        return max(candidates, key=lambda p: p.stat().st_size)
+
+    @staticmethod
+    def _info_to_media(info: dict[str, Any], url: str, mode: str) -> MediaInfo:
+        quality = ""
+        if mode == "audio":
+            quality = "audio"
+        elif info.get("height"):
+            fps = int(info.get("fps") or 0)
+            quality = f"{info['height']}p" + (f"{fps}" if fps else "")
+        return MediaInfo(
+            title=info.get("title") or info.get("id") or "video",
+            uploader=info.get("uploader") or info.get("channel") or "",
+            duration=float(info.get("duration") or 0),
+            thumbnail=info.get("thumbnail") or "",
+            ext=info.get("ext") or "",
+            filesize=int(info.get("filesize") or info.get("filesize_approx") or 0),
+            quality=quality,
+            source_url=url,
+            extra={"id": info.get("id"), "webpage_url": info.get("webpage_url")},
+        )
+
+    # ---------- API ----------
+    def probe(self, url: str) -> MediaInfo:
+        if not self.available():
+            raise EngineError("yt-dlp nao instalado.")
+        import yt_dlp
+
+        opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "skip_download": True,
+            "http_headers": {"User-Agent": self.settings.user_agent},
+        }
+        cookie_file = getattr(self.settings, "cookies_file", "")
+        if cookie_file and Path(cookie_file).is_file():
+            opts["cookiefile"] = cookie_file
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as exc:
+            raise EngineError(str(exc)) from exc
+        return self._info_to_media(info or {}, url, "max")
+
+    def download(
+        self,
+        url: str,
+        dest_dir: Path,
+        mode: str = "max",
+        progress: ProgressCb | None = None,
+        log: LogCb | None = None,
+    ) -> DownloadResult:
+        if not self.available():
+            raise EngineError("yt-dlp nao instalado.")
+        import yt_dlp
+
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        opts = self._opts(dest_dir, mode, progress, log)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+        except Exception as exc:
+            raise EngineError(str(exc)) from exc
+
+        if not info:
+            raise EngineError("Sem informacoes do video.")
+        duration = float(info.get("duration") or 0)
+        if duration and duration > self.settings.max_duration_s:
+            raise EngineError(
+                f"Video muito longo ({duration / 60:.1f} min), limite e "
+                f"{self.settings.max_duration_s / 60:.0f} min."
+            )
+
+        final = self._final_file(dest_dir, mode)
+        media = self._info_to_media(info, url, mode)
+        media.filesize = final.stat().st_size
+        media.ext = final.suffix.lstrip(".")
+        if progress:
+            progress(100.0, "", "", "pronto")
+        return DownloadResult(path=final, info=media, engine=self.name, quality=media.quality)

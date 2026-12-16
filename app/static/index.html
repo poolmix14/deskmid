@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Video Downloader Web</title>
+<style>
+  :root{
+    --bg:#0b0d12; --card:#12151d; --line:#232838; --txt:#e8ecf5; --mut:#96a0b8;
+    --acc:#5b8cff; --acc2:#00d4a7; --err:#ff5d6c; --ok:#35d07f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1b2540 0%,var(--bg) 55%) no-repeat,var(--bg);
+    color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
+  .wrap{max-width:920px;margin:0 auto;padding:32px 18px 80px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--acc2));
+    display:grid;place-items:center;font-weight:800}
+  h1{font-size:20px;margin:0} .sub{color:var(--mut);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input[type=url],select{flex:1;min-width:240px;background:#0d1017;border:1px solid var(--line);color:var(--txt);
+    padding:13px 14px;border-radius:12px;font-size:15px;outline:none}
+  input[type=url]:focus,select:focus{border-color:var(--acc)}
+  button{background:linear-gradient(135deg,var(--acc),#7a5bff);color:#fff;border:0;padding:13px 22px;
+    border-radius:12px;font-weight:700;font-size:15px;cursor:pointer}
+  button.ghost{background:#1b2030;color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .bar{height:9px;background:#0d1017;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:12px 0 8px}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .35s}
+  .meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:13px}
+  .tag{background:#0d1017;border:1px solid var(--line);padding:3px 9px;border-radius:99px;font-size:12px}
+  .log{margin-top:10px;max-height:150px;overflow:auto;font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--mut);
+    background:#0a0c11;border:1px solid var(--line);border-radius:10px;padding:10px;white-space:pre-wrap}
+  .jobs{display:grid;gap:10px}
+  .job{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0f121a}
+  .job .t{font-weight:600;margin-bottom:4px;word-break:break-word}
+  .err{color:var(--err)} .ok{color:var(--ok)}
+  a.dl{display:inline-block;margin-top:8px;color:var(--acc2);text-decoration:none;font-weight:600}
+  .note{color:var(--mut);font-size:12.5px}
+  .pill{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+  .pill.a{border-color:#2b6f55;color:var(--ok)} .pill.n{border-color:#5a2b32;color:var(--err)}
+  a.brand{color:var(--txt);text-decoration:none}
+  footer{color:var(--mut);font-size:12px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">V</div>
+    <div>
+      <h1>Video Downloader Web</h1>
+      <div class="sub">YouTube · Instagram · TikTok · Facebook — qualidade máxima, sem login</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <input id="url" type="url" placeholder="Cole o link do vídeo (YouTube, Reel, TikTok, Facebook...)" />
+      <select id="mode">
+        <option value="max">Máxima qualidade</option>
+        <option value="2160">Até 4K</option>
+        <option value="1440">Até 1440p</option>
+        <option value="1080">Até 1080p</option>
+        <option value="720">Até 720p</option>
+        <option value="480">Até 480p</option>
+        <option value="audio">Somente áudio (MP3)</option>
+      </select>
+      <button id="go">Baixar</button>
+    </div>
+    <div class="meta" style="margin-top:12px">
+      <span class="tag" id="engines">motores: carregando...</span>
+      <span class="tag">arquivos expiram em <span id="ttl">30</span> min</span>
+    </div>
+  </div>
+
+  <div class="card" id="current" style="display:none">
+    <div class="t" id="ctitle">processando...</div>
+    <div class="bar"><i id="cbar"></i></div>
+    <div class="meta">
+      <span id="cphase">—</span><span id="cspeed"></span><span id="ceta"></span>
+      <span id="cengine" class="pill"></span><span id="cquality" class="pill"></span>
+    </div>
+    <div class="log" id="clog"></div>
+    <a class="dl" id="cdl" style="display:none" download>⬇ Baixar arquivo</a>
+  </div>
+
+  <div class="card">
+    <div class="t" style="font-weight:600;margin-bottom:10px">Downloads recentes</div>
+    <div class="jobs" id="jobs"><div class="note">Nada ainda.</div></div>
+  </div>
+
+  <div class="card note">
+    Baixe apenas conteúdo que você possui ou tem autorização para usar. O servidor remove os arquivos automaticamente.
+    Conteúdo privado ou protegido por DRM não é contornado.
+  </div>
+
+  <footer>Multi-motor: <b>yt-dlp</b> + <b>navegador (fdownloader)</b> como fallback automático</footer>
+</div>
+
+<script>
+const API = window.API_BASE || '';
+const $ = (id) => document.getElementById(id);
+let timer = null;
+
+async function api(path, opts) {
+  const r = await fetch(API + path, opts);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { const j = await r.json(); msg = j.detail || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  return r.json();
+}
+
+async function loadEngines() {
+  try {
+    const d = await api('/api/engines');
+    const on = d.engines.filter(e => e.available).map(e => e.name);
+    $('engines').textContent = 'motores ativos: ' + (on.join(' + ') || 'nenhum');
+    $('ttl').textContent = '30';
+  } catch (e) { $('engines').textContent = 'servidor offline'; }
+}
+
+function fmtBytes(b) {
+  if (!b) return '—';
+  const u = ['B','KB','MB','GB']; let i = 0; let v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return v.toFixed(1) + ' ' + u[i];
+}
+
+async function start() {
+  const url = $('url').value.trim();
+  if (!url) return;
+  $('go').disabled = true;
+  $('current').style.display = 'block';
+  $('ctitle').textContent = 'iniciando...';
+  $('cbar').style.width = '0%';
+  $('clog').textContent = '';
+  try {
+    const job = await api('/api/jobs', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url: url, mode: $('mode').value})
+    });
+    poll(job.id);
+  } catch (e) {
+    $('ctitle').innerHTML = '<span class="err">' + e.message + '</span>';
+    $('go').disabled = false;
+  }
+}
+
+function poll(id) {
+  if (timer) clearInterval(timer);
+  timer = setInterval(async () => {
+    let j;
+    try { j = await api('/api/jobs/' + id); } catch (e) { return; }
+    $('ctitle').textContent = j.title || j.url;
+    $('cbar').style.width = (j.progress || 0) + '%';
+    $('cphase').textContent = j.phase || '—';
+    $('cspeed').textContent = j.speed || '';
+    $('ceta').textContent = j.eta ? 'restam ' + j.eta : '';
+    $('cengine').textContent = j.engine || '';
+    $('cengine').className = 'pill ' + (j.engine ? 'a' : '');
+    $('cquality').textContent = j.quality || '';
+    $('clog').textContent = (j.log || []).join('\n');
+    $('clog').scrollTop = $('clog').scrollHeight;
+
+    if (j.status === 'done') {
+      clearInterval(timer);
+      $('go').disabled = false;
+      $('cdl').style.display = 'inline-block';
+      $('cdl').href = API + '/api/jobs/' + id + '/file';
+      $('ctitle').innerHTML = j.title + ' <span class="ok">✓ pronto</span>';
+    } else if (j.status === 'error') {
+      clearInterval(timer);
+      $('go').disabled = false;
+      $('ctitle').innerHTML = '<span class="err">falhou: ' + (j.error || 'erro') + '</span>';
+    }
+  }, 900);
+}
+
+async function refreshJobs() {
+  try {
+    const d = await api('/api/jobs');
+    const box = $('jobs');
+    if (!d.jobs.length) { box.innerHTML = '<div class="note">Nada ainda.</div>'; return; }
+    box.innerHTML = d.jobs.map(j => {
+      const status = j.status === 'done' ? '<span class="ok">pronto</span>'
+        : j.status === 'error' ? '<span class="err">erro</span>' : j.phase;
+      const dl = j.status === 'done' ? '<a class="dl" href="' + API + '/api/jobs/' + j.id + '/file" download>⬇ baixar</a>' : '';
+      return '<div class="job"><div class="t">' + (j.title || j.url) + '</div>'
+        + '<div class="meta"><span>' + status + '</span><span>' + (j.quality || '') + '</span>'
+        + '<span>' + fmtBytes(j.filesize) + '</span><span>' + (j.engine || '') + '</span></div>' + dl + '</div>';
+    }).join('');
+  } catch (e) {}
+}
+
+$('go').addEventListener('click', start);
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
+loadEngines(); refreshJobs(); setInterval(refreshJobs, 5000);
+</script>
+</body>
+</html>

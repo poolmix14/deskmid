@@ -1,0 +1,22 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile          # troque por Dockerfile.browser para o fallback do Facebook
+    image: video-downloader-web
+    ports:
+      - "8000:8000"
+    environment:
+      DATA_DIR: /data
+      MAX_CONCURRENT: "2"
+      JOB_TTL_MIN: "30"
+      MAX_FILE_MB: "2048"
+      MAX_DURATION_S: "10800"
+      RATE_LIMIT_PER_MIN: "10"
+      ALLOW_ORIGINS: "*"
+    volumes:
+      - downloader-data:/data
+    restart: unless-stopped
+
+volumes:
+  downloader-data:
