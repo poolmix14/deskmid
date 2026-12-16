@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: deskmid
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.browser
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ENABLE_BROWSER_ENGINE
+        value: "1"
+      - key: DATA_DIR
+        value: /data
+      - key: JOB_TTL_MIN
+        value: "30"
+      - key: MAX_CONCURRENT
+        value: "2"
+      - key: ALLOW_ORIGINS
+        value: "*"

@@ -7,12 +7,9 @@
 (function(){
   var p = new URLSearchParams(location.search).get('api');
   if (p) localStorage.setItem('deskmid_api', p);
-  var v = localStorage.getItem('deskmid_api');
-  if (!v) {
-    v = window.prompt ? window.prompt('URL da API do backend do DESKMID (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com') : '';
-    if (v) localStorage.setItem('deskmid_api', v);
-  }
-  window.API_BASE = v || '';
+  var v = localStorage.getItem('deskmid_api') || '';
+  if (v.indexOf('example.com') !== -1 || v.indexOf('SEU-BACKEND') !== -1) { localStorage.removeItem('deskmid_api'); v = ''; }
+  window.API_BASE = v;
 })();
 </script>
 <title>DESKMID</title>
@@ -111,7 +108,7 @@
 </div>
 
 <script>
-const API = window.API_BASE || '';
+let API = window.API_BASE || '';
 const $ = (id) => document.getElementById(id);
 let timer = null;
 
@@ -123,6 +120,32 @@ async function api(path, opts) {
     throw new Error(msg);
   }
   return r.json();
+}
+
+async function apiAlive(base) {
+  if (!base) return false;
+  try {
+    const r = await fetch(base + '/api/health', { cache: 'no-store' });
+    return r.ok;
+  } catch (e) { return false; }
+}
+async function apiFromManifest() {
+  try {
+    const r = await fetch('api.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return '';
+    const j = await r.json();
+    return (j && j.api) || '';
+  } catch (e) { return ''; }
+}
+async function resolveApi() {
+  var stored = localStorage.getItem('deskmid_api') || '';
+  if (stored.indexOf('example.com') !== -1 || stored.indexOf('SEU-BACKEND') !== -1) { localStorage.removeItem('deskmid_api'); stored = ''; }
+  if (stored && await apiAlive(stored)) { API = stored; return; }
+  var man = await apiFromManifest();
+  if (man && await apiAlive(man)) { API = man; localStorage.setItem('deskmid_api', man); return; }
+  if (stored) { API = stored; return; }
+  var v = window.prompt ? window.prompt('URL da API do backend do DESKMID (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com') : '';
+  if (v) { API = v; localStorage.setItem('deskmid_api', v); }
 }
 
 async function loadEngines() {
@@ -210,7 +233,7 @@ async function refreshJobs() {
 
 $('go').addEventListener('click', start);
 $('url').addEventListener('keydown', e => { if (e.key === 'Enter') start(); });
-loadEngines(); refreshJobs(); setInterval(refreshJobs, 5000);
+resolveApi().then(() => { loadEngines(); refreshJobs(); setInterval(refreshJobs, 5000); });
 </script>
 </body>
 </html>
