@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 
-from .base import DownloadResult, Engine, EngineError, LogCb, MediaInfo, ProgressCb
+from .base import DownloadResult, Engine, EngineError, LogCb, MediaInfo, ProgressCb, to_mp3
 
 
 MODE_HEIGHTS = {"2160": 2160, "1440": 1440, "1080": 1080, "720": 720, "480": 480}
@@ -174,11 +174,11 @@ class BrowserEngine(Engine):
             return height_of(item) * 10 + (1 if "HD" in (item.get("row") or "") else 0)
 
         # respeita a qualidade escolhida na interface
-        target = MODE_HEIGHTS.get(mode)
+        want_h = MODE_HEIGHTS.get(mode)
         pool = links
-        if target:
-            exact = [i for i in links if height_of(i) == target]
-            lower = [i for i in links if 0 < height_of(i) <= target]
+        if want_h:
+            exact = [i for i in links if height_of(i) == want_h]
+            lower = [i for i in links if 0 < height_of(i) <= want_h]
             pool = exact or lower or links
         best = sorted(pool, key=score, reverse=True)[0]
         row_text = (best.get("row") or "").strip()
@@ -210,6 +210,12 @@ class BrowserEngine(Engine):
                             progress(40.0 + done / total * 58.0, "", "", "baixando do CDN")
         except httpx.HTTPError as exc:
             raise EngineError(str(exc)) from exc
+
+        if mode == "audio":
+            if log:
+                log("convertendo para MP3 192k")
+            target = to_mp3(target)
+            quality = "MP3 192k"
 
         if progress:
             progress(100.0, "", "", "pronto")

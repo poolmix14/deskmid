@@ -6,7 +6,16 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .base import DownloadResult, Engine, EngineError, LogCb, MediaInfo, ProgressCb
+from .base import (
+    DownloadResult,
+    Engine,
+    EngineError,
+    LogCb,
+    MediaInfo,
+    ProgressCb,
+    ffmpeg_binary,
+    to_mp3,
+)
 
 FORMATS: dict[str, str] = {
     "max": "bv*+ba/b",
@@ -89,9 +98,11 @@ class YtDlpEngine(Engine):
             opts["cookiefile"] = cookie_file
             if log:
                 log(f"usando cookies de {cookie_file}")
-        if not shutil.which("ffmpeg"):
-            if log:
-                log("aviso: ffmpeg nao encontrado no PATH (merge/convert podem falhar)")
+        ffmpeg = ffmpeg_binary()
+        if ffmpeg:
+            opts["ffmpeg_location"] = ffmpeg
+        elif log:
+            log("aviso: ffmpeg nao encontrado (merge/convert podem falhar)")
         return opts
 
     @staticmethod
@@ -124,7 +135,7 @@ class YtDlpEngine(Engine):
     def _info_to_media(info: dict[str, Any], url: str, mode: str) -> MediaInfo:
         quality = ""
         if mode == "audio":
-            quality = "audio"
+            quality = "MP3 192k"
         elif info.get("height"):
             fps = int(info.get("fps") or 0)
             quality = f"{info['height']}p" + (f"{fps}" if fps else "")
@@ -210,6 +221,10 @@ class YtDlpEngine(Engine):
             )
 
         final = self._final_file(dest_dir, mode)
+        if mode == "audio" and final.suffix.lower() != ".mp3":
+            if log:
+                log("convertendo para MP3 192k")
+            final = to_mp3(final)
         media = self._info_to_media(info, url, mode)
         media.filesize = final.stat().st_size
         media.ext = final.suffix.lstrip(".")
