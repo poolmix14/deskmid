@@ -3,131 +3,312 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="format-detection" content="telephone=no" />
 <title>DESKMID</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b8cff'/%3E%3Ctext x='32' y='44' font-size='36' font-family='sans-serif' font-weight='bold' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
 <style>
   :root{
-    --bg:#0b0d12; --card:#12151d; --line:#232838; --txt:#e8ecf5; --mut:#96a0b8;
-    --acc:#5b8cff; --acc2:#00d4a7; --ok:#35d07f; --err:#ff5d6c; --input:#0d1018;
+    --bg:#080a0f; --bg2:#0d1018; --card:#121722; --card2:#171d2b; --line:#242c3d;
+    --txt:#eef2fa; --mut:#96a2ba; --mut2:#6b7794;
+    --acc:#5b8cff; --acc2:#00d4a7; --ok:#35d07f; --err:#ff5d6c; --warn:#ffb020;
+    --r:16px; --r-sm:11px;
+    --safe-t:env(safe-area-inset-top,0px);
+    --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-l:env(safe-area-inset-left,0px);
+    --safe-r:env(safe-area-inset-right,0px);
   }
   *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
-  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1b2540 0%,var(--bg) 55%) no-repeat,var(--bg);
-    color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;
-    overflow-x:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-  img{max-width:100%}
-  .wrap{max-width:860px;margin:0 auto;padding:26px 16px 60px}
-  header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
-  .logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--acc),var(--acc2));
-    display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;box-shadow:0 8px 24px rgba(91,140,255,.25)}
-  h1{margin:0;font-size:24px;letter-spacing:.5px;display:flex;align-items:baseline;gap:8px}
-  h1 .by{font-size:12px;font-weight:400;color:var(--mut);letter-spacing:0}
-  .sub{margin:2px 0 0;color:var(--mut);font-size:13px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
-  .link{width:100%;height:58px;border-radius:12px;border:1px solid var(--line);background:var(--input);
-    color:var(--txt);padding:0 16px;font-size:18px;font-weight:600;letter-spacing:.4px;outline:none}
-  .link:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(91,140,255,.15)}
-  .link::placeholder{color:#5d6b8a;text-transform:uppercase}
-  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
-  .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12px;color:var(--mut);background:#0e121a}
-  .spacer{flex:1}
-  .btn{border:0;border-radius:12px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;
-    background:var(--acc);color:#fff;box-shadow:0 8px 20px rgba(91,140,255,.25)}
-  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-  .btn.ghost{background:#1b2030;color:var(--txt);box-shadow:none}
-  .msg{margin-top:10px;font-size:13px;color:var(--mut);min-height:18px}
-  .msg.err{color:var(--err)}
-  .vtitle{font-size:17px;font-weight:600}
-  .vuploader{color:var(--mut);font-weight:400;font-size:14px}
-  .status{font-size:14px;font-weight:600}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;scroll-behavior:smooth}
+  body{
+    margin:0;color:var(--txt);min-height:100vh;min-height:100svh;
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(900px 480px at 15% -8%,rgba(91,140,255,.22),transparent 60%),
+      radial-gradient(700px 420px at 100% 0%,rgba(0,212,167,.12),transparent 55%),
+      var(--bg);
+    background-attachment:fixed;
+    overflow-x:hidden;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-font-smoothing:antialiased;
+  }
+  img,svg{max-width:100%}
+  button,input{font:inherit;color:inherit}
+  button{-webkit-appearance:none;appearance:none}
+
+  /* ---------- APP BAR ---------- */
+  .appbar{
+    position:sticky;top:0;z-index:20;
+    padding:calc(10px + var(--safe-t)) calc(16px + var(--safe-r)) 10px calc(16px + var(--safe-l));
+    display:flex;align-items:center;gap:11px;
+    background:rgba(8,10,15,.82);
+    -webkit-backdrop-filter:saturate(180%) blur(14px);
+    backdrop-filter:saturate(180%) blur(14px);
+    border-bottom:1px solid rgba(36,44,61,.7);
+  }
+  .logo{
+    width:40px;height:40px;flex:0 0 auto;border-radius:12px;
+    background:linear-gradient(135deg,var(--acc),var(--acc2));
+    display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;
+    box-shadow:0 6px 18px rgba(91,140,255,.32);
+  }
+  .brand{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .brand b{font-size:17px;letter-spacing:.4px;font-weight:800}
+  .brand span{font-size:10.5px;color:var(--mut2);letter-spacing:.6px;text-transform:uppercase}
+  .net{
+    margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+    border:1px solid var(--line);background:var(--bg2);border-radius:999px;
+    padding:5px 10px;font-size:11px;font-weight:600;color:var(--mut);
+  }
+  .net i{width:7px;height:7px;border-radius:50%;background:var(--mut2);display:block}
+  .net.on{border-color:rgba(53,208,127,.35);color:#9fe9c2}
+  .net.on i{background:var(--ok);box-shadow:0 0 0 3px rgba(53,208,127,.16)}
+  .net.off{border-color:rgba(255,93,108,.35);color:#ffb3ba}
+  .net.off i{background:var(--err)}
+
+  /* ---------- LAYOUT ---------- */
+  .wrap{
+    max-width:720px;margin:0 auto;
+    padding:16px calc(16px + var(--safe-r)) calc(28px + var(--safe-b)) calc(16px + var(--safe-l));
+  }
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;margin-bottom:14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+  }
+  .hero{margin-top:14px}
+  .hero h2{margin:0 0 3px;font-size:17px;font-weight:700;letter-spacing:.1px}
+  .hero p{margin:0 0 13px;color:var(--mut);font-size:13px}
+
+  /* ---------- INPUT ---------- */
+  .inputbox{position:relative;display:flex;align-items:center;gap:6px;
+    background:var(--bg2);border:1px solid var(--line);border-radius:13px;padding:5px 5px 5px 13px;
+    transition:border-color .18s,box-shadow .18s}
+  .inputbox:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(91,140,255,.16)}
+  .inputbox input{
+    flex:1 1 auto;min-width:0;height:46px;border:0;background:transparent;outline:none;
+    font-size:16px;font-weight:600;letter-spacing:.3px;
+  }
+  .inputbox input::placeholder{color:#55617c;letter-spacing:.8px;font-weight:500}
+  .iconbtn{
+    width:38px;height:38px;flex:0 0 auto;border-radius:10px;border:0;background:#1b2232;
+    color:var(--mut);cursor:pointer;display:grid;place-items:center;font-size:15px;
+    transition:background .15s,color .15s;
+  }
+  .iconbtn:active{background:#242d41;color:#fff}
+  .iconbtn.hide{display:none}
+
+  .btn{
+    border:0;border-radius:13px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer;
+    background:linear-gradient(135deg,var(--acc),#7aa2ff);color:#fff;
+    box-shadow:0 10px 24px rgba(91,140,255,.28);
+    transition:transform .12s,opacity .15s,box-shadow .15s;
+    min-height:46px;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;transform:none}
+  .btn.ghost{background:#1b2232;color:var(--txt);box-shadow:none;border:1px solid var(--line)}
+  .btn.wide{width:100%;margin-top:12px}
+
+  .msg{margin-top:11px;font-size:13px;color:var(--mut);min-height:19px;display:flex;gap:7px;align-items:flex-start}
+  .msg.err{color:#ffb3ba}
+  .msg.ok{color:#9fe9c2}
+
+  .meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .tag{
+    display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg2);
+    border-radius:999px;padding:5px 11px;font-size:11.5px;color:var(--mut);font-weight:600;
+  }
+  .tag b{color:#c9d4ea;font-weight:700}
+
+  /* ---------- RESULTADO ---------- */
+  .vhead{display:flex;gap:12px;align-items:flex-start}
+  .vthumb{
+    width:96px;height:56px;flex:0 0 auto;border-radius:10px;object-fit:cover;
+    background:#0b0f18;border:1px solid var(--line);display:none;
+  }
+  .vtext{min-width:0;flex:1 1 auto}
+  .vtitle{font-size:16px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .vuploader{color:var(--mut);font-size:13px;margin-top:3px;display:block;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .status{margin-top:7px;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px}
   .status.ok{color:var(--ok)}
   .status.err{color:var(--err)}
-  .status.work{color:var(--acc)}
-  .bar{height:6px;border-radius:99px;background:#1d2230;overflow:hidden;margin:12px 0 14px}
+  .status.work{color:#8fb2ff}
+
+  .bar{height:6px;border-radius:99px;background:#1c2333;overflow:hidden;margin:13px 0 4px;position:relative}
   .bar i{display:block;height:100%;width:0;border-radius:99px;
     background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .35s ease}
-  .qrow{gap:14px}
-  .badge{border:1px solid rgba(0,212,167,.5);color:var(--acc2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
-  .quals{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-  .q{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;letter-spacing:.4px;cursor:pointer;color:var(--txt)}
-  .q input{accent-color:var(--acc);width:14px;height:14px;cursor:pointer}
-  .q.off{opacity:.32;cursor:not-allowed;text-decoration:line-through}
-  .q.off input{cursor:not-allowed}
-  .q.audio{margin-left:auto}
-  .info{margin:14px 0 14px;background:#0d1018;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
-    font-size:12.5px;color:var(--mut);font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
-  .note{border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:12.5px}
+  .bar.idle i{background:#1c2333}
 
-  /* ---------- celular ---------- */
-  @media (max-width:720px){
-    .wrap{padding:16px 12px 40px}
-    header{gap:10px;margin-bottom:16px;align-items:flex-start}
-    .logo{width:40px;height:40px;border-radius:12px;font-size:18px;flex:0 0 auto}
-    h1{font-size:20px;flex-wrap:wrap;gap:6px}
-    h1 .by{font-size:11px}
-    .sub{font-size:11.5px;line-height:1.4}
-    .card{padding:12px;border-radius:14px;margin-bottom:12px}
-    .link{height:52px;font-size:16px;padding:0 14px}
-    .row{gap:8px}
-    .chip{font-size:11px;padding:4px 10px}
-    .row .btn{flex:1 1 100%;width:100%;padding:14px 18px}
-    .vtitle{font-size:15px}
-    .vuploader{font-size:13px}
-    .qrow{flex-direction:column;align-items:stretch;gap:10px}
-    .badge{align-self:flex-start}
-    .quals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
-    .q.audio{margin-left:0;padding-top:10px;border-top:1px solid var(--line)}
-    .info{font-size:12px;padding:9px 11px}
-    #dl{width:100%;padding:14px 18px}
-    .note{font-size:12px}
+  .sect{margin-top:15px}
+  .sect h3{
+    margin:0 0 9px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--mut2);
+    display:flex;align-items:center;gap:8px;
   }
-  @media (max-width:380px){
-    .quals{grid-template-columns:1fr}
+  .sect h3 em{font-style:normal;color:var(--mut);letter-spacing:0;text-transform:none;font-weight:600;font-size:12px}
+
+  .quals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .q{
+    position:relative;display:flex;align-items:center;justify-content:center;gap:6px;
+    min-height:48px;padding:9px 6px;border-radius:12px;
+    border:1px solid var(--line);background:var(--bg2);
+    font-size:12.5px;font-weight:800;letter-spacing:.5px;color:#d7dfef;
+    cursor:pointer;user-select:none;transition:.16s;
+    text-align:center;
+  }
+  .q input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .q::after{
+    content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;border-radius:50%;
+    background:#333d55;transform:translateY(-50%);transition:.16s;
+  }
+  .q span{padding-left:9px}
+  .q.on{border-color:var(--acc);background:rgba(91,140,255,.14);color:#fff;box-shadow:0 0 0 1px rgba(91,140,255,.4) inset}
+  .q.on::after{background:var(--acc);box-shadow:0 0 0 3px rgba(91,140,255,.2)}
+  .q:active{transform:scale(.985)}
+  .q.off{
+    opacity:.34;cursor:not-allowed;text-decoration:line-through;
+    background:#0d1018;border-style:dashed;
+  }
+  .q.off::after{background:#333d55}
+
+  .qaudio{
+    margin-top:9px;display:flex;align-items:center;justify-content:center;gap:8px;
+    min-height:50px;padding:10px;border-radius:12px;
+    border:1px solid rgba(0,212,167,.32);background:rgba(0,212,167,.08);
+    color:#9ff0dc;font-size:13px;font-weight:800;letter-spacing:.6px;cursor:pointer;user-select:none;position:relative;
+  }
+  .qaudio input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+  .qaudio .dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(0,212,167,.55);flex:0 0 auto;position:relative}
+  .qaudio .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--acc2);opacity:0;transition:.15s}
+  .qaudio.on{border-color:var(--acc2);background:rgba(0,212,167,.16);box-shadow:0 0 0 1px rgba(0,212,167,.45) inset}
+  .qaudio.on .dot::after{opacity:1}
+  .qaudio small{display:block;font-size:10px;font-weight:600;color:#6fd9c0;letter-spacing:.4px;margin-top:2px}
+
+  .info{
+    margin-top:14px;background:#0b0f18;border:1px solid var(--line);border-radius:11px;padding:11px 12px;
+    font-size:12px;color:var(--mut);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    word-break:break-word;white-space:pre-line;line-height:1.6;
+  }
+
+  /* ---------- CTA FIXO (MOBILE) ---------- */
+  .cta{
+    position:fixed;left:0;right:0;bottom:0;z-index:30;
+    padding:10px calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
+    background:rgba(8,10,15,.9);
+    -webkit-backdrop-filter:saturate(180%) blur(14px);
+    backdrop-filter:saturate(180%) blur(14px);
+    border-top:1px solid rgba(36,44,61,.8);
+    display:none;
+  }
+  .cta .btn{width:100%;height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:9px}
+  .cta .btn::before{content:"↓";font-size:19px;font-weight:800}
+
+  .note{
+    margin-top:12px;color:var(--mut2);font-size:11.5px;line-height:1.6;text-align:center;
+    padding:0 4px;
+  }
+  .foot{
+    margin-top:16px;text-align:center;color:#49536c;font-size:11px;letter-spacing:.3px;
+  }
+
+  /* ---------- RESPONSIVO ---------- */
+  @media (max-width:760px){
+    .wrap{padding:14px 14px calc(24px + var(--safe-b))}
+    .card{padding:14px;border-radius:15px;margin-bottom:12px}
+    .hero{margin-top:12px}
+    .hero h2{font-size:16px}
+    .hero p{font-size:12.5px}
+    .appbar{padding-left:calc(14px + var(--safe-l));padding-right:calc(14px + var(--safe-r))}
+    .brand b{font-size:16px}
+    .quals{grid-template-columns:repeat(2,minmax(0,1fr))}
+    body.has-result .cta{display:block}
+    body.has-result .wrap{padding-bottom:calc(96px + var(--safe-b))}
+  }
+  @media (max-width:360px){
+    .quals{grid-template-columns:1fr 1fr;gap:7px}
+    .q{min-height:46px;font-size:11.5px}
+    .brand span{display:none}
+    .net{padding:5px 8px;font-size:10.5px}
+  }
+  @media (min-width:761px){
+    .wrap{padding-top:24px}
+    .vthumb{display:block}
+    .quals{grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @media (min-width:1100px){
+    .wrap{max-width:780px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo">D</div>
-    <div>
-      <h1>DESKMID <span class="by">By Pool</span></h1>
-      <p class="sub">Baixador de vídeo · YouTube, Instagram, TikTok e Facebook — qualidade máxima, sem login</p>
-    </div>
-  </header>
 
-  <section class="card">
-    <input id="url" class="link" placeholder="LINK AQUI" autocomplete="off" spellcheck="false" />
-    <div class="row">
-      <span class="chip" id="engines">motores ativos: yt-dlp + browser-fdownloader</span>
-      <span class="chip" id="ttl">arquivos apagados ao sair da página</span>
-      <span class="spacer"></span>
-      <button id="analyze" class="btn">Analisar</button>
+<header class="appbar">
+  <div class="logo">D</div>
+  <div class="brand">
+    <b>DESKMID</b>
+    <span>By Pool</span>
+  </div>
+  <div class="net" id="net"><i></i><span id="netTxt">conectando…</span></div>
+</header>
+
+<div class="wrap">
+
+  <section class="card hero">
+    <h2>Baixar vídeo</h2>
+    <p>Cole o link do YouTube, Facebook, Instagram ou TikTok. Sem login, na qualidade máxima.</p>
+    <div class="inputbox">
+      <input id="url" type="url" inputmode="url" placeholder="LINK AQUI" autocomplete="off"
+             autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+      <button class="iconbtn hide" id="clear" title="Limpar" aria-label="Limpar link">✕</button>
+      <button class="iconbtn" id="paste" title="Colar link" aria-label="Colar link">⧉</button>
     </div>
+    <button id="analyze" class="btn wide">Analisar</button>
     <div id="msg" class="msg"></div>
+    <div class="meta">
+      <span class="tag" id="engines">motores: verificando…</span>
+      <span class="tag">🗑 <b>arquivo apagado</b> ao sair da página</span>
+    </div>
   </section>
 
   <section class="card" id="result" hidden>
-    <div>
-      <span class="vtitle" id="vtitle">video</span>
-      <span class="vuploader" id="vuploader"></span>
-      <span class="status" id="status"></span>
+    <div class="vhead">
+      <img class="vthumb" id="vthumb" alt="" />
+      <div class="vtext">
+        <div class="vtitle" id="vtitle">video</div>
+        <span class="vuploader" id="vuploader"></span>
+        <span class="status" id="status"></span>
+      </div>
     </div>
-    <div class="bar"><i id="barfill"></i></div>
-    <div class="row qrow">
-      <span class="badge" id="engine">yt-dlp</span>
+    <div class="bar idle" id="bar"><i id="barfill"></i></div>
+
+    <div class="sect">
+      <h3>Qualidade <em id="qcount"></em></h3>
       <div class="quals" id="quals"></div>
-      <label class="q audio" id="qaudio">
-        <input type="radio" name="q" value="audio" /> SOMENTE ÁUDIO (MP3)
+      <label class="qaudio" id="qaudio">
+        <input type="radio" name="q" value="audio" />
+        <span class="dot"></span>
+        <span>SOMENTE ÁUDIO<small>MP3 · 192 kbps</small></span>
       </label>
     </div>
+
     <div class="info" id="info"></div>
-    <button id="dl" class="btn" disabled>Download</button>
   </section>
 
-  <div class="note">
-    Baixe apenas conteúdo que você possui ou tem autorização para usar. O servidor remove os arquivos
-    automaticamente quando você sai da página. Conteúdo privado ou protegido por DRM não é contornado.
-  </div>
+  <div class="cta"><button id="dl" class="btn" disabled>Download</button></div>
+
+  <p class="note">
+    Baixe apenas conteúdo que você possui ou tem autorização para usar.
+    O servidor remove o arquivo quando você sai da página.
+    Conteúdo privado ou protegido por DRM não é contornado.
+  </p>
+  <div class="foot">DESKMID · By Pool</div>
 </div>
 
 <script>
@@ -135,24 +316,28 @@ const $ = (id) => document.getElementById(id);
 let API = '';
 let JOB = null;          // { id, key }
 let TIMER = null;
-let PICK = '';           // qualidade escolhida
+let PICK = '';
 let URL_ATUAL = '';
-let READY = false;       // arquivo pronto para baixar
+let READY = false;
+let BUSY = false;
 
-function setMsg(text, isErr) {
+function setMsg(text, kind) {
   const m = $('msg');
   m.textContent = text || '';
-  m.className = isErr ? 'msg err' : 'msg';
+  m.className = 'msg' + (kind ? ' ' + kind : '');
 }
-
 function setStatus(text, kind) {
   const s = $('status');
   s.textContent = text || '';
   s.className = 'status' + (kind ? ' ' + kind : '');
 }
-
 function setBar(pct) {
   $('barfill').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+}
+function setNet(on, label) {
+  const n = $('net');
+  n.className = 'net ' + (on ? 'on' : 'off');
+  $('netTxt').textContent = label;
 }
 
 async function alive(base) {
@@ -162,7 +347,6 @@ async function alive(base) {
     return r.ok;
   } catch (e) { return false; }
 }
-
 async function resolveApi() {
   const q = new URLSearchParams(location.search).get('api');
   if (q) return q;
@@ -174,12 +358,9 @@ async function resolveApi() {
       if (j && j.api && await alive(j.api)) return j.api;
     }
   } catch (e) {}
-  const v = window.prompt
-    ? window.prompt('URL da API do backend do DESKMID (ex.: https://sua-api.com)', 'https://SEU-BACKEND.example.com')
-    : '';
+  const v = window.prompt ? window.prompt('URL da API do backend do DESKMID', 'https://SEU-BACKEND.example.com') : '';
   return v || '';
 }
-
 async function api(path, opts) {
   const r = await fetch(API + path, opts || {});
   if (!r.ok) {
@@ -189,11 +370,9 @@ async function api(path, opts) {
   }
   return r.json();
 }
-
 function stopPolling() {
   if (TIMER) { clearTimeout(TIMER); TIMER = null; }
 }
-
 function purgeJob() {
   stopPolling();
   if (!JOB) return;
@@ -204,19 +383,23 @@ function purgeJob() {
   } catch (e) {}
   JOB = null;
 }
-
 function selectedQuality() {
   const el = document.querySelector('input[name=q]:checked');
   return el ? el.value : '';
 }
+function engineLabel(name) {
+  if (name === 'browser-fdownloader') return 'navegador + fdownloader.net';
+  return 'yt-dlp (multiplataforma)';
+}
 
-function renderQualities(list, audio) {
+function renderQualities(list) {
   const box = $('quals');
   box.innerHTML = '';
   let best = '';
   list.forEach((q) => {
     const label = document.createElement('label');
     label.className = 'q' + (q.available ? '' : ' off');
+    label.setAttribute('data-key', q.key);
     const input = document.createElement('input');
     input.type = 'radio';
     input.name = 'q';
@@ -224,51 +407,65 @@ function renderQualities(list, audio) {
     input.disabled = !q.available;
     if (q.available && !best) best = q.key;
     label.appendChild(input);
-    label.appendChild(document.createTextNode(' ' + q.label));
-    label.addEventListener('change', onPick);
+    const span = document.createElement('span');
+    span.textContent = q.label;
+    label.appendChild(span);
+    input.addEventListener('change', onPick);
     box.appendChild(label);
   });
 
-  const audioLabel = $('qaudio');
-  const audioInput = audioLabel.querySelector('input');
+  const audio = $('qaudio');
+  const audioInput = audio.querySelector('input');
   audioInput.disabled = false;
-  audioLabel.className = 'q audio';
-  audioLabel.style.textDecoration = 'none';
-  audioLabel.style.opacity = '1';
-  audioLabel.title = 'o audio sempre existe';
-  if (!best) {
+  audioInput.onchange = onPick;
+  audio.className = 'qaudio';
+
+  // marca a melhor qualidade disponivel (ou o audio, se nenhuma houver)
+  if (best) {
+    const target = box.querySelector('input[value="' + best + '"]');
+    if (target) target.checked = true;
+  } else {
     audioInput.checked = true;
     best = 'audio';
   }
   PICK = best;
   onPick();
+
+  const avail = list.filter((q) => q.available).length;
+  $('qcount').textContent = avail ? '(' + avail + ' de ' + list.length + ')' : '(nenhuma)';
 }
 
 function onPick() {
   PICK = selectedQuality();
   READY = false;
+  document.querySelectorAll('#quals .q').forEach((el) => {
+    const input = el.querySelector('input');
+    el.classList.toggle('on', !!(input && input.checked));
+  });
+  $('qaudio').classList.toggle('on', selectedQuality() === 'audio');
   $('dl').disabled = !PICK;
-  $('dl').textContent = 'Download';
-}
-
-function engineLabel(name) {
-  if (name === 'browser-fdownloader') return 'navegador + fdownloader.net';
-  return 'yt-dlp (multiplataforma)';
+  $('dl').textContent = READY ? 'Download' : 'Download';
 }
 
 async function analisar() {
+  if (BUSY) return;
   const url = $('url').value.trim();
-  if (!url) { setMsg('Cole o link do vídeo.', true); return; }
+  if (!url) { setMsg('Cole o link do vídeo.', 'err'); return; }
 
-  purgeJob();                 // comeca um novo job e apaga o anterior
-  PICK = '';
-  READY = false;
+  BUSY = true;
+  purgeJob();
+  PICK = ''; READY = false;
   $('dl').disabled = true;
   $('quals').innerHTML = '';
+  $('qaudio').className = 'qaudio';
+  $('qaudio').querySelector('input').checked = false;
+  $('qcount').textContent = '';
   setBar(0);
+  $('bar').className = 'bar';
   setStatus('analisando…', 'work');
   setMsg('');
   $('result').hidden = false;
+  document.body.classList.add('has-result');
 
   try {
     const d = await api('/api/analyze', {
@@ -278,19 +475,22 @@ async function analisar() {
     });
     URL_ATUAL = url;
     $('vtitle').textContent = d.title || 'video';
-    $('vuploader').textContent = d.uploader ? 'by ' + d.uploader : '';
-    $('engine').textContent = d.engine;
-    renderQualities(d.qualities || [], d.audio);
-    const infos = ['motor ' + d.engine + ': ' + engineLabel(d.engine)];
-    if (d.max_height) infos.push('qualidade máxima disponível: ' + d.max_height + 'p');
-    infos.push('o áudio (MP3 192k) está sempre disponível');
+    $('vuploader').textContent = d.uploader ? 'por ' + d.uploader : '';
+    if (d.thumbnail) { $('vthumb').src = d.thumbnail; $('vthumb').style.display = 'block'; }
+    renderQualities(d.qualities || []);
+    const infos = ['motor: ' + engineLabel(d.engine)];
+    if (d.max_height) infos.push('qualidade máxima: ' + d.max_height + 'p');
+    infos.push('áudio: MP3 192 kbps (sempre disponível)');
     $('info').textContent = infos.join('\n');
     setStatus('✓ analisado', 'ok');
     setBar(100);
-    setMsg('Escolha a qualidade e clique em Download.');
+    $('bar').className = 'bar';
+    setMsg('Escolha a qualidade e toque em Download.', 'ok');
   } catch (e) {
     setStatus('erro', 'err');
-    setMsg(e.message || 'Falha ao analisar o link.', true);
+    setMsg(e.message || 'Falha ao analisar o link.', 'err');
+  } finally {
+    BUSY = false;
   }
 }
 
@@ -299,10 +499,10 @@ async function baixar() {
     window.location.href = API + '/api/jobs/' + JOB.id + '/file?k=' + encodeURIComponent(JOB.key);
     return;
   }
-  if (!PICK) { setMsg('Escolha uma qualidade.', true); return; }
+  if (!PICK) { setMsg('Escolha uma qualidade.', 'err'); return; }
   setMsg('');
   setStatus('iniciando…', 'work');
-  setBar(2);
+  setBar(3);
   try {
     const r = await api('/api/jobs', {
       method: 'POST',
@@ -313,7 +513,7 @@ async function baixar() {
     poll();
   } catch (e) {
     setStatus('erro', 'err');
-    setMsg(e.message || 'Falha ao iniciar o download.', true);
+    setMsg(e.message || 'Falha ao iniciar o download.', 'err');
   }
 }
 
@@ -327,28 +527,47 @@ async function poll() {
       setStatus('✓ pronto', 'ok');
       setBar(100);
       $('dl').disabled = false;
-      $('dl').textContent = 'Download';
       const linhas = [];
-      if (j.engine) linhas.push('motor ' + j.engine + ': ' + engineLabel(j.engine));
-      if (j.filename) linhas.push('concluído com ' + j.engine + ': ' + j.filename);
+      if (j.engine) linhas.push('motor: ' + engineLabel(j.engine));
       if (j.quality) linhas.push('qualidade: ' + j.quality);
       if (j.filesize) linhas.push('tamanho: ' + Math.round(j.filesize / 1048576 * 10) / 10 + ' MB');
       $('info').textContent = linhas.join('\n');
-      setMsg('Arquivo temporário: ele é apagado do servidor quando você sair desta página.');
+      setMsg('Arquivo temporário: será apagado do servidor quando você sair da página.', 'ok');
       return;
     }
     if (j.status === 'error') {
       setStatus('erro', 'err');
-      setMsg(j.error || 'Falha no download.', true);
+      setMsg(j.error || 'Falha no download.', 'err');
       return;
     }
     setStatus((j.phase || 'baixando') + ' ' + Math.round(j.progress || 0) + '%', 'work');
     TIMER = setTimeout(poll, 1500);
   } catch (e) {
     setStatus('erro', 'err');
-    setMsg(e.message || 'Erro ao consultar o download.', true);
+    setMsg(e.message || 'Erro ao consultar o download.', 'err');
   }
 }
+
+// ---- interações ----
+$('analyze').addEventListener('click', analisar);
+$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); analisar(); } });
+$('dl').addEventListener('click', baixar);
+$('url').addEventListener('input', () => { $('clear').classList.toggle('hide', !$('url').value); });
+$('clear').addEventListener('click', () => {
+  $('url').value = '';
+  $('clear').classList.add('hide');
+  $('url').focus();
+});
+$('paste').addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { $('url').value = t.trim(); $('clear').classList.remove('hide'); $('url').focus(); }
+  } catch (e) {
+    setMsg('Use o botão de colar do seu teclado.', 'err');
+  }
+});
+window.addEventListener('pagehide', purgeJob);
+window.addEventListener('beforeunload', purgeJob);
 
 // tela padrao: sem zoom por pinça, duplo toque ou gesto
 document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
@@ -356,21 +575,16 @@ document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive:
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
-$('analyze').addEventListener('click', analisar);
-$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') analisar(); });
-$('dl').addEventListener('click', baixar);
-window.addEventListener('pagehide', purgeJob);
-window.addEventListener('beforeunload', purgeJob);
-
 (async function boot() {
   API = await resolveApi();
   try {
     const d = await api('/api/engines');
     const on = d.engines.filter((e) => e.available).map((e) => e.name);
-    $('engines').textContent = 'motores ativos: ' + (on.join(' + ') || 'nenhum');
-    $('ttl').textContent = 'arquivos apagados ao sair da página';
+    $('engines').textContent = 'motores: ' + (on.join(' + ') || 'nenhum');
+    setNet(true, 'online');
   } catch (e) {
     $('engines').textContent = 'servidor offline';
+    setNet(false, 'offline');
   }
 })();
 </script>
