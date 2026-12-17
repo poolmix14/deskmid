@@ -1,7 +1,8 @@
 import pytest
 
 from app.config import settings
-from app.engines import BrowserEngine, YtDlpEngine, build_chain, describe_engines
+from app.engines import BrowserEngine, InstagramEngine, YtDlpEngine, build_chain, describe_engines
+from app.engines.errors import friendly_error
 
 
 def test_ytdlp_available():
@@ -21,7 +22,40 @@ def test_chain_starts_with_ytdlp():
 
 def test_describe_engines():
     described = describe_engines(settings)
-    assert {e["name"] for e in described} == {"yt-dlp", "browser-fdownloader"}
+    assert {e["name"] for e in described} == {"yt-dlp", "browser-instagram", "browser-fdownloader"}
+
+
+def test_instagram_engine_supports_instagram():
+    engine = InstagramEngine(settings)
+    assert engine.supports("https://www.instagram.com/p/Dg745GERLp5/") is True
+    assert engine.supports("https://www.youtube.com/watch?v=abc") is False
+
+
+def test_chain_for_instagram_has_browser_fallback():
+    chain = build_chain("https://www.instagram.com/p/Dg745GERLp5/", settings)
+    assert [e.name for e in chain][:2] == ["yt-dlp", "browser-instagram"]
+
+
+def test_instagram_shortcode_invalido():
+    engine = InstagramEngine(settings)
+    with pytest.raises(Exception) as exc:
+        engine._shortcode("https://www.instagram.com/p/DhBCX2sUVX/")
+    assert "11" in str(exc.value)
+
+
+def test_erros_amigaveis_em_portugues():
+    erro = friendly_error(
+        "ERROR: [Instagram] DhBCX2sUVX: Instagram sent an empty media response. "
+        "Check if this post is accessible in your browser without being logged-in."
+    )
+    assert "Instagram" in erro
+    assert "empty media response" not in erro
+    assert "Check if" not in erro
+
+    assert "foto" in friendly_error("ERROR: [Instagram] X: There is no video in this post")
+    assert "privado" in friendly_error("ERROR: [Instagram] X: This post is private")
+    assert "403" in friendly_error("HTTP Error 403: Forbidden")
+    assert "404" in friendly_error("HTTP Error 404: Not Found")
 
 def test_to_mp3_creates_mp3(tmp_path):
     import subprocess

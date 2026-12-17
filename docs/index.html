@@ -114,7 +114,11 @@
   .btn.wide{width:100%;margin-top:12px}
 
   .msg{margin-top:11px;font-size:13px;color:var(--mut);min-height:19px;display:flex;gap:7px;align-items:flex-start}
-  .msg.err{color:#ffb3ba}
+  .msg:empty{min-height:0;margin-top:0}
+  .msg.err{
+    color:#ffc2c7;background:rgba(255,93,108,.09);border:1px solid rgba(255,93,108,.3);
+    border-radius:11px;padding:10px 12px;line-height:1.5;font-weight:600;
+  }
   .msg.ok{color:#9fe9c2}
 
   .meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
@@ -487,6 +491,8 @@ async function analisar() {
     $('bar').className = 'bar';
     setMsg('Escolha a qualidade e toque em Download.', 'ok');
   } catch (e) {
+    $('result').hidden = true;
+    document.body.classList.remove('has-result');
     setStatus('erro', 'err');
     setMsg(e.message || 'Falha ao analisar o link.', 'err');
   } finally {

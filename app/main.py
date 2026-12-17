@@ -26,7 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .engines import EngineError, build_chain, describe_engines
+from .engines import EngineError, InstagramEngine, build_chain, describe_engines
+from .engines.errors import friendly_error
 from .jobs import JobStore
 from .security import InvalidUrl, domain_of, safe_filename, validate_url
 
@@ -153,11 +154,11 @@ def _run_job(job_id: str, url: str, mode: str) -> None:
         try:
             result = engine.download(url, work_dir, mode, on_progress, on_log)
         except EngineError as exc:
-            last_error = str(exc)
+            last_error = friendly_error(str(exc))
             on_log(f"{engine.name} falhou: {exc}")
             continue
         except Exception as exc:  # noqa: BLE001
-            last_error = str(exc)
+            last_error = friendly_error(str(exc))
             on_log(f"{engine.name} erro inesperado: {exc}")
             continue
 
@@ -245,6 +246,14 @@ def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
     except InvalidUrl as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    # Link do Instagram com codigo invalido/incompleto: falha na hora, sem tentar os motores.
+    instagram = InstagramEngine(settings)
+    if instagram.supports(url):
+        try:
+            instagram._shortcode(url)
+        except EngineError as exc:
+            raise HTTPException(status_code=400, detail=friendly_error(str(exc))) from exc
+
     chain = build_chain(url, settings)
     if not chain:
         raise HTTPException(status_code=503, detail="Nenhum motor de download disponivel neste servidor.")
@@ -254,10 +263,10 @@ def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
         try:
             media = engine.probe(url)
         except EngineError as exc:
-            errors.append(f"{engine.name}: {exc}")
+            errors.append(friendly_error(str(exc)))
             continue
         except Exception as exc:  # noqa: BLE001
-            errors.append(f"{engine.name}: {exc}")
+            errors.append(friendly_error(str(exc)))
             continue
 
         heights = [int(h) for h in (media.extra.get("heights") or [])]
@@ -278,9 +287,18 @@ def analyze(payload: AnalyzeRequest, request: Request) -> dict[str, Any]:
             "domain": domain_of(url),
         }
 
-    detail = "Nao foi possivel analisar este link."
+    detail = "Não foi possível analisar este link."
     if errors:
-        detail += " " + " | ".join(errors[:3])
+        unicos: list[str] = []
+        for item in errors:
+            if item not in unicos:
+                unicos.append(item)
+        # mensagens de validacao do link tem prioridade sobre as genericas
+        especificas = [
+            u for u in unicos
+            if any(k in u.lower() for k in ("incompleto", "inválido", "invalido", "copie o link"))
+        ]
+        detail = " ".join((especificas or unicos)[:2])
     raise HTTPException(status_code=400, detail=detail)
 
 

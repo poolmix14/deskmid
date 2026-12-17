@@ -16,6 +16,7 @@ from .base import (
     ffmpeg_binary,
     to_mp3,
 )
+from .errors import friendly_error
 
 FORMATS: dict[str, str] = {
     "max": "bv*+ba/b",
@@ -175,7 +176,7 @@ class YtDlpEngine(Engine):
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)
         except Exception as exc:
-            raise EngineError(str(exc)) from exc
+            raise EngineError(friendly_error(str(exc))) from exc
         return self._info_to_media(info or {}, url, "max")
 
     def download(
@@ -209,7 +210,7 @@ class YtDlpEngine(Engine):
                         log(f"requisicao recusada pelo host ({message[:80]}); tentando de novo em 3s")
                     time.sleep(3)
                     continue
-                raise EngineError(message) from exc
+                raise EngineError(friendly_error(message)) from exc
 
         if not info:
             raise EngineError("Sem informacoes do video.")

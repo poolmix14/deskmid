@@ -5,6 +5,7 @@
 | Motor | Onde funciona | Observação |
 |---|---|---|
 | **yt-dlp** | YouTube, Instagram, TikTok, Twitter/X, Reddit, Vimeo, SoundCloud e +1000 sites | melhor qualidade, merge com ffmpeg |
+| **browser-instagram** | Instagram (posts/reels públicos) | navegador real pela página embed, **sem login** |
 | **browser-fdownloader** | Facebook (reels/videos públicos) | navegador real + fdownloader.net, **sem login** |
 
 Se o primeiro motor falhar, o app tenta o próximo sozinho. O arquivo é exposto por HTTP e apagado automaticamente depois do TTL.
