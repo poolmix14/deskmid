@@ -9,7 +9,7 @@ ENV PYTHONUNBUFFERED=1 \
     ENABLE_BROWSER_ENGINE=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ffmpeg ca-certificates curl unzip \
+        ffmpeg ca-certificates curl unzip git \
     && rm -rf /var/lib/apt/lists/*
 
 # Deno: runtime JS que o yt-dlp usa para resolver os desafios do player do YouTube
@@ -18,6 +18,20 @@ RUN curl -fsSL -o /tmp/deno.zip \
     && unzip -o /tmp/deno.zip -d /usr/local/bin \
     && rm /tmp/deno.zip \
     && deno --version
+
+# Node.js 22: runtime do gerador de PO token (bgutil)
+RUN curl -fsSL -o /tmp/node.tar.gz https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.gz \
+    && tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 \
+    && rm /tmp/node.tar.gz \
+    && node --version && npm --version
+
+# bgutil POT provider: gera PO tokens do YouTube e contorna o bloqueio anti-bot
+# em IP de datacenter (o plugin do yt-dlp fala com http://127.0.0.1:4416).
+RUN git clone --depth 1 --branch 2.0.2 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /opt/bgutil \
+    && cd /opt/bgutil/server \
+    && npm ci \
+    && npx tsc \
+    && test -f build/main.js
 
 WORKDIR /app
 
@@ -34,4 +48,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "cd /opt/bgutil/server && node build/main.js --port 4416 >/tmp/bgutil.log 2>&1 & cd /app && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

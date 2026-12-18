@@ -12,6 +12,7 @@ from __future__ import annotations
 import hmac
 import secrets
 import shutil
+import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -239,6 +240,15 @@ def _key_of(request: Request, k: str | None) -> str:
     return k or request.headers.get("x-deskmid-key") or ""
 
 
+def _pot_ready() -> bool:
+    """True quando o servidor bgutil (PO token do YouTube) esta de pe."""
+    try:
+        with socket.create_connection(("127.0.0.1", 4416), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     return {
@@ -248,6 +258,7 @@ def health() -> dict[str, Any]:
         "deno": bool(shutil.which("deno")),
         "cookies": bool(settings.cookies_path),
         "debug": bool(settings.debug_token),
+        "pot": _pot_ready(),
     }
 
 

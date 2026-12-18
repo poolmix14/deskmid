@@ -245,7 +245,7 @@ class YtDlpEngine(Engine):
             "no_warnings": True,
             "noplaylist": True,
             "skip_download": True,
-            "socket_timeout": 20,
+            "socket_timeout": 30,
             "http_headers": {"User-Agent": self.settings.user_agent},
         }
         cookie_file = self._cookies_file()
