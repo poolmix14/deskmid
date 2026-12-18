@@ -101,9 +101,24 @@ def _cleanup_loop() -> None:
             pass
 
 
+def _materialize_cookies() -> None:
+    """Grava COOKIES_TEXT em /data/cookies.txt (o disco do Render Free e efemero)."""
+    text = (settings.cookies_text or "").strip()
+    if not text:
+        return
+    if "\n" not in text and "\\n" in text:
+        text = text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", "\t")
+    target = settings.data_path / "cookies.txt"
+    try:
+        target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.data_path.mkdir(parents=True, exist_ok=True)
+    _materialize_cookies()
     threading.Thread(target=_cleanup_loop, daemon=True).start()
     yield
     executor.shutdown(wait=False, cancel_futures=True)
@@ -226,7 +241,46 @@ def _key_of(request: Request, k: str | None) -> str:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "version": settings.version, "data_dir": str(settings.data_path)}
+    return {
+        "status": "ok",
+        "version": settings.version,
+        "data_dir": str(settings.data_path),
+        "deno": bool(shutil.which("deno")),
+        "cookies": bool(settings.cookies_path),
+    }
+
+
+@app.get("/api/debug/yt")
+def debug_yt(request: Request, url: str, client: str = "") -> dict[str, Any]:
+    """Diagnostico (uso interno): testa um unico player_client do YouTube."""
+    if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    from .engines.ytdlp_engine import YtDlpEngine
+
+    try:
+        safe = validate_url(url=url, allow_private_ips=settings.allow_private_ips)
+    except InvalidUrl as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    engine = YtDlpEngine(settings)
+    started = time.time()
+    try:
+        info = engine._probe_once(safe, client)
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "ok": False,
+            "client": client or "default",
+            "seconds": round(time.time() - started, 1),
+            "error": str(exc)[:600],
+            "retryable": YtDlpEngine._retryable(str(exc)),
+        }
+    return {
+        "ok": True,
+        "client": client or "default",
+        "seconds": round(time.time() - started, 1),
+        "title": info.get("title"),
+        "heights": YtDlpEngine._heights(info),
+        "formats": len(info.get("formats") or []),
+    }
 
 
 @app.get("/api/engines")

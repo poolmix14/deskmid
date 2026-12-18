@@ -41,7 +41,10 @@ class Settings:
     fdownloader_wait_ms: int = _int("FDOWNLOADER_WAIT_MS", 90_000)
 
     cookies_file: str = os.getenv("COOKIES_FILE", "")
+    cookies_text: str = os.getenv("COOKIES_TEXT", "")
     proxy_url: str = os.getenv("PROXY_URL", "")
+    ytdlp_clients: str = os.getenv("YTDLP_CLIENTS", "")
+    debug_token: str = os.getenv("DEBUG_TOKEN", "")
 
     user_agent: str = os.getenv(
         "USER_AGENT",
@@ -54,6 +57,15 @@ class Settings:
         p = Path(self.data_dir).resolve()
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    @property
+    def cookies_path(self) -> str:
+        """Arquivo de cookies efetivo (env COOKIES_FILE ou o gravado em /data)."""
+        explicit = (self.cookies_file or "").strip()
+        if explicit and Path(explicit).is_file():
+            return explicit
+        fallback = Path(self.data_dir) / "cookies.txt"
+        return str(fallback) if fallback.is_file() else ""
 
     @property
     def max_bytes(self) -> int:

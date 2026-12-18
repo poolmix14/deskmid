@@ -17,5 +17,15 @@ services:
         value: "2"
       - key: ALLOW_ORIGINS
         value: "*"
+      # Lista de proxies (separados por virgula) para rotacionar quando o IP do Render for bloqueado.
       - key: PROXY_URL
         value: ""
+      # Clientes do YouTube (vazio = cadeia padrao: default, android_vr, tv_simply, ios, web_safari, mweb)
+      - key: YTDLP_CLIENTS
+        value: ""
+      # Conteudo do cookies.txt (Netscape) para o yt-dlp autenticar no YouTube.
+      - key: COOKIES_TEXT
+        value: ""
+      # Token do endpoint interno /api/debug/yt
+      - key: DEBUG_TOKEN
+        value: "deskmid-diag-2026"

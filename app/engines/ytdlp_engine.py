@@ -1,6 +1,8 @@
 """Motor yt-dlp: YouTube, Instagram, TikTok, Twitter/X, Reddit, Vimeo e centenas de outros."""
 from __future__ import annotations
 
+import itertools
+import re
 import shutil
 import time
 from pathlib import Path
@@ -17,6 +19,36 @@ from .base import (
     to_mp3,
 )
 from .errors import friendly_error
+
+PROXY_COUNTER = itertools.count()
+
+# Clientes do YouTube testados em sequencia. IP de datacenter costuma falhar no
+# cliente "web" (padrao); alguns clientes moveis ainda respondem sem PO token.
+DEFAULT_CLIENTS = ("", "android_vr", "tv_simply", "ios", "web_safari", "mweb")
+PROBE_BUDGET_S = 45.0
+RETRY_MARKERS = (
+    "403",
+    "429",
+    "too many requests",
+    "player response",
+    "sign in to confirm",
+    "not a bot",
+    "unable to extract",
+    "failed to extract",
+    "timed out",
+    "connection",
+    "temporarily",
+)
+TERMINAL_MARKERS = (
+    "video unavailable",
+    "this video is unavailable",
+    "private video",
+    "removed by the uploader",
+    "does not exist",
+    "incomplete",
+    "unsupported url",
+)
+
 
 FORMATS: dict[str, str] = {
     "max": "bv*+ba/b",
@@ -37,9 +69,53 @@ class YtDlpEngine(Engine):
     name = "yt-dlp"
     label = "yt-dlp (multiplataforma)"
 
+    # Guardado no processo: o cliente que funcionou vai primeiro nas proximas vezes.
+    _good_client: str = ""
+
     def __init__(self, settings) -> None:
         super().__init__(settings)
         self._yt_dlp = None
+
+    # ---------- proxy / clientes ----------
+    def _proxy(self) -> str:
+        raw = getattr(self.settings, "proxy_url", "") or ""
+        items = [item.strip() for item in re.split(r"[,\s]+", raw) if item.strip()]
+        if not items:
+            return ""
+        if len(items) == 1:
+            return items[0]
+        return items[next(PROXY_COUNTER) % len(items)]
+
+    def _clients(self) -> list[str]:
+        raw = (getattr(self.settings, "ytdlp_clients", "") or "").strip()
+        if raw:
+            base = [item.strip() for item in raw.split(",") if item.strip()]
+        else:
+            base = list(DEFAULT_CLIENTS)
+        good = YtDlpEngine._good_client
+        if good:
+            base = [good] + [c for c in base if c != good]
+        return base
+
+    @staticmethod
+    def _client_args(client: str) -> dict[str, Any]:
+        if not client:
+            return {}
+        return {"extractor_args": {"youtube": {"player_client": [client]}}}
+
+    @staticmethod
+    def _retryable(message: str) -> bool:
+        low = message.lower()
+        if any(marker in low for marker in TERMINAL_MARKERS):
+            return False
+        return any(marker in low for marker in RETRY_MARKERS)
+
+    def _cookies_file(self) -> str:
+        getter = getattr(self.settings, "cookies_path", "")
+        if getter:
+            return getter
+        explicit = getattr(self.settings, "cookies_file", "")
+        return explicit if explicit and Path(explicit).is_file() else ""
 
     def available(self) -> bool:
         if self._yt_dlp is not None:
@@ -94,14 +170,15 @@ class YtDlpEngine(Engine):
             opts["postprocessors"] = [
                 {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}
             ]
-        cookie_file = getattr(self.settings, "cookies_file", "")
-        if cookie_file and Path(cookie_file).is_file():
+        cookie_file = self._cookies_file()
+        if cookie_file:
             opts["cookiefile"] = cookie_file
             if log:
                 log(f"usando cookies de {cookie_file}")
-        proxy_url = getattr(self.settings, "proxy_url", "")
+        proxy_url = self._proxy()
         if proxy_url:
             opts["proxy"] = proxy_url
+        opts.update(self._client_args(YtDlpEngine._good_client))
         ffmpeg = ffmpeg_binary()
         if ffmpeg:
             opts["ffmpeg_location"] = ffmpeg
@@ -160,30 +237,50 @@ class YtDlpEngine(Engine):
         )
 
     # ---------- API ----------
-    def probe(self, url: str) -> MediaInfo:
-        if not self.available():
-            raise EngineError("yt-dlp nao instalado.")
+    def _probe_once(self, url: str, client: str) -> dict[str, Any]:
         import yt_dlp
 
-        opts = {
+        opts: dict[str, Any] = {
             "quiet": True,
             "no_warnings": True,
             "noplaylist": True,
             "skip_download": True,
+            "socket_timeout": 20,
             "http_headers": {"User-Agent": self.settings.user_agent},
         }
-        cookie_file = getattr(self.settings, "cookies_file", "")
-        if cookie_file and Path(cookie_file).is_file():
+        cookie_file = self._cookies_file()
+        if cookie_file:
             opts["cookiefile"] = cookie_file
-        proxy_url = getattr(self.settings, "proxy_url", "")
+        proxy_url = self._proxy()
         if proxy_url:
             opts["proxy"] = proxy_url
-        try:
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(url, download=False)
-        except Exception as exc:
-            raise EngineError(friendly_error(str(exc))) from exc
-        return self._info_to_media(info or {}, url, "max")
+        opts.update(self._client_args(client))
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+        return info or {}
+
+    def probe(self, url: str) -> MediaInfo:
+        if not self.available():
+            raise EngineError("yt-dlp nao instalado.")
+
+        errors: list[str] = []
+        started = time.monotonic()
+        for client in self._clients():
+            # so gasta tempo em mais um cliente se o erro anterior for transitorio
+            if errors and time.monotonic() - started > PROBE_BUDGET_S:
+                break
+            try:
+                info = self._probe_once(url, client)
+            except Exception as exc:
+                message = str(exc)
+                errors.append(message)
+                if not self._retryable(message):
+                    raise EngineError(friendly_error(message)) from exc
+                continue
+            YtDlpEngine._good_client = client
+            return self._info_to_media(info, url, "max")
+
+        raise EngineError(friendly_error(errors[-1] if errors else "falha ao analisar o link"))
 
     def download(
         self,
