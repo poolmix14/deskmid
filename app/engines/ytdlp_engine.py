@@ -237,7 +237,7 @@ class YtDlpEngine(Engine):
         )
 
     # ---------- API ----------
-    def _probe_once(self, url: str, client: str, logger: Any = None) -> dict[str, Any]:
+    def _probe_once(self, url: str, client: str, logger: Any = None, extra: str = "") -> dict[str, Any]:
         import yt_dlp
 
         opts: dict[str, Any] = {
@@ -257,7 +257,16 @@ class YtDlpEngine(Engine):
         proxy_url = self._proxy()
         if proxy_url:
             opts["proxy"] = proxy_url
-        opts.update(self._client_args(client))
+        ea: dict[str, list[str]] = {}
+        if client:
+            ea["player_client"] = [client]
+        for part in (extra or "").split(";"):
+            part = part.strip()
+            if "=" in part:
+                key, _, val = part.partition("=")
+                ea.setdefault(key.strip(), []).extend(v.strip() for v in val.split(",") if v.strip())
+        if ea:
+            opts["extractor_args"] = {"youtube": ea}
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
         return info or {}

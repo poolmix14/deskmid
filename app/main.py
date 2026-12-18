@@ -280,7 +280,7 @@ class _CapLogger:
 
 
 @app.get("/api/debug/yt")
-def debug_yt(request: Request, url: str, client: str = "", verbose: int = 0) -> dict[str, Any]:
+def debug_yt(request: Request, url: str, client: str = "", verbose: int = 0, extra: str = "") -> dict[str, Any]:
     """Diagnostico (uso interno): testa um unico player_client do YouTube."""
     if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
         raise HTTPException(status_code=404, detail="Not Found")
@@ -296,7 +296,7 @@ def debug_yt(request: Request, url: str, client: str = "", verbose: int = 0) -> 
     logger = _CapLogger() if verbose else None
     started = time.time()
     try:
-        info = engine._probe_once(safe, client, logger)
+        info = engine._probe_once(safe, client, logger, extra)
     except Exception as exc:  # noqa: BLE001
         out: dict[str, Any] = {
             "ok": False,
