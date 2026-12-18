@@ -29,7 +29,18 @@ from .base import (
 from .errors import friendly_error
 
 # Instancias publicas com API habilitada (sobrescreve com INVIDIOUS_URLS=url1,url2).
-DEFAULT_INSTANCES = ("https://yt.chocolatemoo53.com",)
+DEFAULT_INSTANCES = (
+    "https://yt.chocolatemoo53.com",
+    "https://yewtu.be",
+    "https://invidious.snopyta.org",
+    "https://invidious.privacy.com.de",
+    "https://invidious.lunar.icu",
+    "https://invidious.fdn.fr",
+    "https://invidious.projectsegfau.lt",
+    "https://invidious.tiekoetter.com",
+    "https://invidious.kavin.rocks",
+    "https://invidious.perennialte.ch",
+)
 
 MODE_HEIGHTS = {"2160": 2160, "1440": 1440, "1080": 1080, "720": 720, "480": 480}
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")

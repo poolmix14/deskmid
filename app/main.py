@@ -437,6 +437,94 @@ def debug_inv(request: Request, url: str) -> dict[str, Any]:
     }
 
 
+@app.get("/api/debug/inv-detail")
+def debug_inv_detail(request: Request, url: str) -> dict[str, Any]:
+    """Diagnostico detalhado: testa cada instancia Invidious individualmente."""
+    if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not _rate_ok("debug:" + _client_ip(request)):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto.")
+    try:
+        safe = validate_url(url=url, allow_private_ips=settings.allow_private_ips)
+    except InvalidUrl as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    import httpx
+    from app.engines.invidious_engine import video_id, InvidiousEngine
+
+    vid = video_id(safe)
+    if not vid:
+        raise HTTPException(status_code=400, detail="ID do YouTube invalido")
+
+    engine = InvidiousEngine(settings)
+    instances = engine._instances()
+    headers = engine._headers()
+    results = []
+
+    for base in instances:
+        started = time.time()
+        try:
+            resp = httpx.get(
+                f"{base}/api/v1/videos/{vid}",
+                params={"local": "true"},
+                headers=headers,
+                timeout=httpx.Timeout(20.0, connect=8.0),
+                follow_redirects=True,
+            )
+            elapsed = round(time.time() - started, 2)
+            if resp.status_code == 200:
+                try:
+                    data = resp.json()
+                    if isinstance(data, dict) and data.get("title"):
+                        results.append({
+                            "instance": base,
+                            "ok": True,
+                            "seconds": elapsed,
+                            "title": data.get("title"),
+                            "duration": data.get("lengthSeconds"),
+                            "adaptive": len(data.get("adaptiveFormats") or []),
+                            "muxed": len(data.get("formatStreams") or []),
+                        })
+                    else:
+                        results.append({
+                            "instance": base,
+                            "ok": False,
+                            "seconds": elapsed,
+                            "error": f"resposta invalida: {str(data)[:120]}",
+                        })
+                except Exception as exc:
+                    results.append({
+                        "instance": base,
+                        "ok": False,
+                        "seconds": elapsed,
+                        "error": f"JSON invalido: {str(exc)[:80]}",
+                    })
+            else:
+                results.append({
+                    "instance": base,
+                    "ok": False,
+                    "seconds": elapsed,
+                    "error": f"HTTP {resp.status_code}",
+                    "body": resp.text[:200],
+                })
+        except Exception as exc:
+            elapsed = round(time.time() - started, 2)
+            results.append({
+                "instance": base,
+                "ok": False,
+                "seconds": elapsed,
+                "error": str(exc)[:200],
+            })
+
+    ok_count = sum(1 for r in results if r.get("ok"))
+    return {
+        "video_id": vid,
+        "total_instances": len(instances),
+        "ok_count": ok_count,
+        "results": results,
+    }
+
+
 @app.get("/api/engines")
 def engines() -> dict[str, Any]:
     return {"engines": describe_engines(settings), "modes": MODES, "tiers": QUALITY_TIERS}
