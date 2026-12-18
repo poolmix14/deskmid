@@ -44,6 +44,7 @@ class Settings:
     cookies_text: str = os.getenv("COOKIES_TEXT", "")
     proxy_url: str = os.getenv("PROXY_URL", "")
     ytdlp_clients: str = os.getenv("YTDLP_CLIENTS", "")
+    invidious_urls: str = os.getenv("INVIDIOUS_URLS", "")
     debug_token: str = os.getenv("DEBUG_TOKEN", "deskmid-diag-2026")
 
     user_agent: str = os.getenv(

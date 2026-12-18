@@ -5,6 +5,13 @@ from app.engines import BrowserEngine, InstagramEngine, YtDlpEngine, build_chain
 from app.engines.errors import friendly_error
 
 
+@pytest.fixture(autouse=True)
+def _reset_youtube_block():
+    YtDlpEngine._youtube_blocked_until = 0.0
+    yield
+    YtDlpEngine._youtube_blocked_until = 0.0
+
+
 def test_ytdlp_available():
     assert YtDlpEngine(settings).available() is True
 
@@ -22,7 +29,9 @@ def test_chain_starts_with_ytdlp():
 
 def test_describe_engines():
     described = describe_engines(settings)
-    assert {e["name"] for e in described} == {"yt-dlp", "browser-instagram", "browser-fdownloader"}
+    assert {e["name"] for e in described} == {
+        "yt-dlp", "invidious", "browser-instagram", "browser-fdownloader"
+    }
 
 
 def test_instagram_engine_supports_instagram():
@@ -77,6 +86,66 @@ def test_erros_amigaveis_em_portugues():
     assert "YouTube" in friendly_error("ERROR: Failed to extract any player response")
     assert "403" in friendly_error("HTTP Error 403: Forbidden")
     assert "404" in friendly_error("HTTP Error 404: Not Found")
+
+def test_invidious_video_id():
+    from app.engines.invidious_engine import video_id
+
+    assert video_id("https://www.youtube.com/watch?v=jNQXAC9IVRw") == "jNQXAC9IVRw"
+    assert video_id("https://youtu.be/dQw4w9WgXcQ?t=1") == "dQw4w9WgXcQ"
+    assert video_id("https://www.youtube.com/shorts/abcdefghijk") == "abcdefghijk"
+    assert video_id("https://www.youtube.com/live/abcdefghijk") == "abcdefghijk"
+    assert video_id("https://www.instagram.com/reel/DhGVIcogp5O/") == ""
+    assert video_id("https://www.youtube.com/watch?v=curto") == ""
+
+
+def test_invidious_escolhe_formatos():
+    from app.engines.invidious_engine import pick_audio, pick_video, split_formats
+
+    data = {
+        "adaptiveFormats": [
+            {"itag": 401, "type": 'video/mp4; codecs="av01.0.12M.08"', "qualityLabel": "2160p", "bitrate": "17400774", "clen": "240334643", "url": "u401"},
+            {"itag": 137, "type": 'video/mp4; codecs="avc1.640028"', "qualityLabel": "1080p", "bitrate": "4334157", "clen": "80911999", "url": "u137"},
+            {"itag": 136, "type": 'video/mp4; codecs="avc1.4D401F"', "qualityLabel": "720p", "bitrate": "1058310", "clen": "26455880", "url": "u136"},
+            {"itag": 247, "type": 'video/webm; codecs="vp9"', "qualityLabel": "720p", "bitrate": "867871", "clen": "17686717", "url": "u247"},
+            {"itag": 140, "type": 'audio/mp4; codecs="mp4a.40.2"', "bitrate": "130677", "clen": "3449447", "url": "a140"},
+            {"itag": 251, "type": 'audio/webm; codecs="opus"', "bitrate": "136544", "clen": "3433755", "url": "a251"},
+        ],
+        "formatStreams": [
+            {"itag": 18, "type": 'video/mp4; codecs="avc1.42001E, mp4a.40.2"', "qualityLabel": "360p", "url": "m18"}
+        ],
+    }
+    fmts = split_formats(data)
+    assert len(fmts["video"]) == 4 and len(fmts["audio"]) == 2 and len(fmts["muxed"]) == 1
+    best = pick_video(fmts, "max")
+    assert best["video"]["itag"] == 401 and best["audio"]["itag"] == 140
+    assert pick_video(fmts, "1080")["video"]["itag"] == 137
+    h720 = pick_video(fmts, "720")
+    assert h720["video"]["itag"] == 136 and h720["audio"]["itag"] == 140
+    low = pick_video(fmts, "480")
+    assert "muxed" in low and low["muxed"]["itag"] == 18
+    assert pick_audio(fmts)["itag"] == 251
+    assert pick_audio({"audio": [], "muxed": fmts["muxed"]})["itag"] == 18
+
+
+def test_invidious_entra_na_cadeia_do_youtube(monkeypatch):
+    import time
+
+    from app.engines import InvidiousEngine
+
+    monkeypatch.setattr(YtDlpEngine, "_youtube_blocked_until", 0.0)
+    chain = build_chain("https://www.youtube.com/watch?v=jNQXAC9IVRw", settings)
+    assert [e.name for e in chain] == ["yt-dlp", "invidious"]
+
+    monkeypatch.setattr(YtDlpEngine, "_youtube_blocked_until", time.time() + 600)
+    chain = build_chain("https://www.youtube.com/watch?v=jNQXAC9IVRw", settings)
+    assert [e.name for e in chain] == ["invidious", "yt-dlp"]
+    assert isinstance(chain[0], InvidiousEngine)
+
+
+def test_invidious_nao_entra_para_outros_sites():
+    chain = build_chain("https://www.tiktok.com/@a/video/1", settings)
+    assert [e.name for e in chain] == ["yt-dlp"]
+
 
 def test_to_mp3_creates_mp3(tmp_path):
     import subprocess

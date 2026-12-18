@@ -51,6 +51,11 @@ TERMINAL_MARKERS = (
 )
 
 
+def is_youtube_url(url: str) -> bool:
+    low = (url or "").lower()
+    return "youtube.com" in low or "youtu.be" in low
+
+
 FORMATS: dict[str, str] = {
     "max": "bv*+ba/b",
     "2160": "bv*[height<=2160]+ba/b[height<=2160]/b",
@@ -72,6 +77,17 @@ class YtDlpEngine(Engine):
 
     # Guardado no processo: o cliente que funcionou vai primeiro nas proximas vezes.
     _good_client: str = ""
+    # Quando o YouTube recusa o IP do servidor em todos os clientes, o Invidious
+    # assume a frente por alguns minutos (evita ~45s de espera a cada analise).
+    _youtube_blocked_until: float = 0.0
+
+    @classmethod
+    def youtube_blocked(cls) -> bool:
+        return time.time() < cls._youtube_blocked_until
+
+    @classmethod
+    def mark_youtube_blocked(cls, seconds: float = 900.0) -> None:
+        cls._youtube_blocked_until = time.time() + seconds
 
     def __init__(self, settings) -> None:
         super().__init__(settings)
@@ -265,7 +281,11 @@ class YtDlpEngine(Engine):
             part = part.strip()
             if "=" in part:
                 key, _, val = part.partition("=")
-                ea.setdefault(key.strip(), []).extend(v.strip() for v in val.split(",") if v.strip())
+                key, val = key.strip(), val.strip()
+                if key == "source_address" and val in ("0.0.0.0", "::"):
+                    opts["source_address"] = val
+                    continue
+                ea.setdefault(key, []).extend(v.strip() for v in val.split(",") if v.strip())
         if ea:
             opts["extractor_args"] = {"youtube": ea}
         with yt_dlp.YoutubeDL(opts) as ydl:
@@ -291,8 +311,11 @@ class YtDlpEngine(Engine):
                     raise EngineError(friendly_error(message)) from exc
                 continue
             YtDlpEngine._good_client = client
+            YtDlpEngine._youtube_blocked_until = 0.0
             return self._info_to_media(info, url, "max")
 
+        if errors and is_youtube_url(url):
+            YtDlpEngine.mark_youtube_blocked()
         raise EngineError(friendly_error(errors[-1] if errors else "falha ao analisar o link"))
 
     def download(
@@ -326,10 +349,13 @@ class YtDlpEngine(Engine):
                         log(f"requisicao recusada pelo host ({message[:80]}); tentando de novo em 3s")
                     time.sleep(3)
                     continue
+                if is_youtube_url(url) and self._retryable(message):
+                    YtDlpEngine.mark_youtube_blocked()
                 raise EngineError(friendly_error(message)) from exc
 
         if not info:
             raise EngineError("Sem informacoes do video.")
+        YtDlpEngine._youtube_blocked_until = 0.0
         duration = float(info.get("duration") or 0)
         if duration and duration > self.settings.max_duration_s:
             raise EngineError(

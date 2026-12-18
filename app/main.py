@@ -28,7 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .engines import EngineError, InstagramEngine, build_chain, describe_engines
+from .engines import EngineError, InstagramEngine, InvidiousEngine, build_chain, describe_engines
 from .engines.errors import friendly_error
 from .jobs import JobStore
 from .security import InvalidUrl, domain_of, safe_filename, validate_url
@@ -305,6 +305,7 @@ def health() -> dict[str, Any]:
         "cookies": bool(settings.cookies_path),
         "debug": bool(settings.debug_token),
         "pot": _pot_ready(),
+        "invidious": InvidiousEngine(settings)._instances(),
         "rss_mb": _rss_mb(),
     }
 
@@ -406,6 +407,34 @@ def debug_pot(request: Request, mint: int = 0, binding: str = "") -> dict[str, A
         except Exception as exc:  # noqa: BLE001
             out["mint"] = {"ok": False, "error": str(exc)[:300]}
     return out
+
+
+@app.get("/api/debug/inv")
+def debug_inv(request: Request, url: str) -> dict[str, Any]:
+    """Diagnostico (uso interno): testa a analise do YouTube pelo espelho Invidious."""
+    if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not _rate_ok("debug:" + _client_ip(request)):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto.")
+    try:
+        safe = validate_url(url=url, allow_private_ips=settings.allow_private_ips)
+    except InvalidUrl as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    engine = InvidiousEngine(settings)
+    started = time.time()
+    try:
+        media = engine.probe(safe)
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "seconds": round(time.time() - started, 1), "error": str(exc)[:400]}
+    return {
+        "ok": True,
+        "seconds": round(time.time() - started, 1),
+        "title": media.title,
+        "duration": media.duration,
+        "heights": media.extra.get("heights"),
+        "instance": media.extra.get("instance"),
+        "thumbnail": media.thumbnail[:120],
+    }
 
 
 @app.get("/api/engines")
