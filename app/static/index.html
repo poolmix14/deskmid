@@ -399,25 +399,50 @@ async function alive(base) {
 async function resolveApi() {
   const q = new URLSearchParams(location.search).get('api');
   if (q) return q;
-  if (await alive('')) return '';
+  // Usa o api.json direto: se o backend estiver hibernando, a primeira
+  // requisicao o acorda (nao depende do /api/health responder na hora).
   try {
     const r = await fetch('api.json?ts=' + Date.now(), { cache: 'no-store' });
     if (r.ok) {
       const j = await r.json();
-      if (j && j.api && await alive(j.api)) return j.api;
+      if (j && j.api) return j.api.replace(/\/+$/, '');
     }
   } catch (e) {}
+  if (await alive('')) return '';
   const v = window.prompt ? window.prompt('URL da API do backend do DESKMID', 'https://SEU-BACKEND.example.com') : '';
   return v || '';
 }
+const STATUS_PT = {
+  429: 'Muitas requisições. Aguarde alguns instantes e tente de novo.',
+  500: 'O servidor deu erro interno. Tente de novo em instantes.',
+  502: 'O servidor está acordando (pode levar até 1 minuto). Tente de novo.',
+  503: 'O servidor está ocupado. Tente de novo em instantes.',
+  504: 'O servidor demorou demais para responder. Tente de novo.',
+};
+function esperar(ms) { return new Promise((res) => setTimeout(res, ms)); }
 async function api(path, opts) {
-  const r = await fetch(API + path, opts || {});
-  if (!r.ok) {
-    let msg = r.statusText;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let r;
+    try {
+      r = await fetch(API + path, opts || {});
+    } catch (e) {
+      lastErr = new Error('Sem conexão com o servidor. Confira a internet e tente de novo.');
+      if (attempt < 2) { setStatus('reconectando…', 'work'); await esperar(2500); continue; }
+      throw lastErr;
+    }
+    if (r.ok) return r.json();
+    // Render Free hiberna: 502/503/504 na primeira chamada = acordando.
+    if ((r.status === 502 || r.status === 503 || r.status === 504) && attempt < 2) {
+      setStatus('acordando o servidor…', 'work');
+      await esperar(4000);
+      continue;
+    }
+    let msg = STATUS_PT[r.status] || r.statusText;
     try { const j = await r.json(); msg = j.detail || msg; } catch (e) {}
     throw new Error(msg);
   }
-  return r.json();
+  throw lastErr || new Error('Não foi possível falar com o servidor.');
 }
 function stopPolling() {
   if (TIMER) { clearTimeout(TIMER); TIMER = null; }
