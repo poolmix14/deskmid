@@ -99,6 +99,9 @@ class YtDlpEngine(Engine):
             opts["cookiefile"] = cookie_file
             if log:
                 log(f"usando cookies de {cookie_file}")
+        proxy_url = getattr(self.settings, "proxy_url", "")
+        if proxy_url:
+            opts["proxy"] = proxy_url
         ffmpeg = ffmpeg_binary()
         if ffmpeg:
             opts["ffmpeg_location"] = ffmpeg
@@ -172,6 +175,9 @@ class YtDlpEngine(Engine):
         cookie_file = getattr(self.settings, "cookies_file", "")
         if cookie_file and Path(cookie_file).is_file():
             opts["cookiefile"] = cookie_file
+        proxy_url = getattr(self.settings, "proxy_url", "")
+        if proxy_url:
+            opts["proxy"] = proxy_url
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=False)

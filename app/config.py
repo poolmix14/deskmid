@@ -41,6 +41,7 @@ class Settings:
     fdownloader_wait_ms: int = _int("FDOWNLOADER_WAIT_MS", 90_000)
 
     cookies_file: str = os.getenv("COOKIES_FILE", "")
+    proxy_url: str = os.getenv("PROXY_URL", "")
 
     user_agent: str = os.getenv(
         "USER_AGENT",

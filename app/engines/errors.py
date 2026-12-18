@@ -19,9 +19,14 @@ RULES: list[tuple[str, str]] = [
         "Conteúdo privado: só dá para baixar com login.",
     ),
     (
+        r"failed to extract any player response|unable to extract player response",
+        "O YouTube bloqueou o acesso automático a partir do servidor "
+        "(verificação anti-bot). Tente outro link ou aguarde um pouco.",
+    ),
+    (
         r"sign in to confirm|confirm your age|not a bot|captcha",
-        "O Instagram bloqueou o acesso automático (verificação anti-bot). "
-        "Tente mais tarde ou use um link público.",
+        "O site bloqueou o acesso automático (verificação anti-bot). "
+        "Tente mais tarde ou use outro link.",
     ),
     (
         r"post not found|page not found|not available or|content is unavailable",

@@ -54,6 +54,7 @@ def test_erros_amigaveis_em_portugues():
 
     assert "foto" in friendly_error("ERROR: [Instagram] X: There is no video in this post")
     assert "privado" in friendly_error("ERROR: [Instagram] X: This post is private")
+    assert "YouTube" in friendly_error("ERROR: Failed to extract any player response")
     assert "403" in friendly_error("HTTP Error 403: Forbidden")
     assert "404" in friendly_error("HTTP Error 404: Not Found")
 

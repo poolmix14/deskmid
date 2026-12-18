@@ -17,3 +17,5 @@ services:
         value: "2"
       - key: ALLOW_ORIGINS
         value: "*"
+      - key: PROXY_URL
+        value: ""
