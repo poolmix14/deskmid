@@ -35,6 +35,7 @@ RETRY_MARKERS = (
     "not a bot",
     "unable to extract",
     "failed to extract",
+    "no player url available",
     "timed out",
     "connection",
     "temporarily",

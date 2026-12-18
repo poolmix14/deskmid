@@ -57,6 +57,12 @@ def test_instagram_share_link_e_resolvido(monkeypatch):
     assert chamadas == []
 
 
+def test_no_player_url_eh_erro_transitorio():
+    msg = "ERROR: [youtube] jNQXAC9IVRw: No player URL available; please report this issue"
+    assert YtDlpEngine._retryable(msg) is True
+    assert YtDlpEngine._retryable("ERROR: [youtube] x: Video unavailable") is False
+
+
 def test_erros_amigaveis_em_portugues():
     erro = friendly_error(
         "ERROR: [Instagram] DhBCX2sUVX: Instagram sent an empty media response. "

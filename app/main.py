@@ -13,6 +13,7 @@ import hmac
 import secrets
 import shutil
 import socket
+import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -93,13 +94,47 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "desconhecido"
 
 
-def _cleanup_loop() -> None:
-    while True:
-        time.sleep(60)
+_POT_SCRIPT = Path("/opt/bgutil/server/build/main.js")
+_pot_lock = threading.Lock()
+_pot_proc: subprocess.Popen | None = None
+
+
+def _start_pot_server() -> None:
+    """Sobe o servidor bgutil (PO token do YouTube) se ele nao estiver rodando."""
+    global _pot_proc
+    if _pot_ready() or not _POT_SCRIPT.is_file():
+        return
+    with _pot_lock:
+        if _pot_ready():
+            return
+        if _pot_proc is not None and _pot_proc.poll() is None:
+            return
         try:
-            jobs.cleanup()
+            _pot_proc = subprocess.Popen(
+                ["node", str(_POT_SCRIPT), "--port", "4416"],
+                cwd=str(_POT_SCRIPT.parent),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            _pot_proc = None
+
+
+def _cleanup_loop() -> None:
+    ticks = 0
+    while True:
+        time.sleep(20)
+        ticks += 1
+        try:
+            if not _pot_ready():
+                _start_pot_server()
         except Exception:
             pass
+        if ticks % 3 == 0:
+            try:
+                jobs.cleanup()
+            except Exception:
+                pass
 
 
 def _materialize_cookies() -> None:
@@ -120,6 +155,7 @@ def _materialize_cookies() -> None:
 async def lifespan(app: FastAPI):
     settings.data_path.mkdir(parents=True, exist_ok=True)
     _materialize_cookies()
+    _start_pot_server()
     threading.Thread(target=_cleanup_loop, daemon=True).start()
     yield
     executor.shutdown(wait=False, cancel_futures=True)
@@ -240,6 +276,16 @@ def _key_of(request: Request, k: str | None) -> str:
     return k or request.headers.get("x-deskmid-key") or ""
 
 
+def _rss_mb() -> int:
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) // 1024
+    except Exception:
+        pass
+    return 0
+
+
 def _pot_ready() -> bool:
     """True quando o servidor bgutil (PO token do YouTube) esta de pe."""
     try:
@@ -259,6 +305,7 @@ def health() -> dict[str, Any]:
         "cookies": bool(settings.cookies_path),
         "debug": bool(settings.debug_token),
         "pot": _pot_ready(),
+        "rss_mb": _rss_mb(),
     }
 
 
@@ -319,6 +366,46 @@ def debug_yt(request: Request, url: str, client: str = "", verbose: int = 0, ext
     if logger is not None:
         result["logs"] = logger.lines[-40:]
     return result
+
+
+@app.get("/api/debug/pot")
+def debug_pot(request: Request, mint: int = 0, binding: str = "") -> dict[str, Any]:
+    """Diagnostico (uso interno): estado do servidor bgutil e teste de geracao de PO token."""
+    if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not _rate_ok("debug:" + _client_ip(request)):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto.")
+    import httpx
+
+    out: dict[str, Any] = {"port": _pot_ready(), "script": _POT_SCRIPT.is_file()}
+    try:
+        r = httpx.get("http://127.0.0.1:4416/ping", timeout=5)
+        out["ping"] = r.json() if r.status_code == 200 else {"status": r.status_code, "text": r.text[:200]}
+    except Exception as exc:  # noqa: BLE001
+        out["ping_error"] = str(exc)[:200]
+    if mint:
+        started = time.time()
+        try:
+            r = httpx.post(
+                "http://127.0.0.1:4416/get_pot",
+                json={"content_binding": binding or "jNQXAC9IVRw"},
+                timeout=45,
+            )
+            out["mint_seconds"] = round(time.time() - started, 1)
+            if r.status_code == 200:
+                j = r.json()
+                tok = str(j.get("poToken") or "")
+                out["mint"] = {
+                    "ok": bool(tok),
+                    "len": len(tok),
+                    "expiresAt": j.get("expiresAt"),
+                    "contentBinding": j.get("contentBinding"),
+                }
+            else:
+                out["mint"] = {"ok": False, "status": r.status_code, "text": r.text[:400]}
+        except Exception as exc:  # noqa: BLE001
+            out["mint"] = {"ok": False, "error": str(exc)[:300]}
+    return out
 
 
 @app.get("/api/engines")
