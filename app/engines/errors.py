@@ -20,13 +20,17 @@ RULES: list[tuple[str, str]] = [
     ),
     (
         r"failed to extract any player response|unable to extract player response",
-        "O YouTube bloqueou o acesso automático a partir do servidor "
-        "(verificação anti-bot). Tente outro link ou aguarde um pouco.",
+        "O YouTube bloqueou o acesso a partir deste servidor (anti-bot). "
+        "No plano gratuito do Render o IP é compartilhado e bloqueado. "
+        "Adicione COOKIES_TEXT nas variáveis de ambiente do Render "
+        "ou use outro link.",
     ),
     (
         r"no player url available|no video formats found|no formats found",
-        "O YouTube bloqueou o acesso automático a partir do servidor "
-        "(verificação anti-bot). Tente outro link ou aguarde um pouco.",
+        "O YouTube bloqueou o acesso a partir deste servidor (anti-bot). "
+        "No plano gratuito do Render o IP é compartilhado e bloqueado. "
+        "Adicione COOKIES_TEXT nas variáveis de ambiente do Render "
+        "ou use outro link.",
     ),
     (
         r"sign in to confirm|confirm your age|not a bot|captcha",
