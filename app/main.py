@@ -262,8 +262,25 @@ def health() -> dict[str, Any]:
     }
 
 
+class _CapLogger:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+
+    def debug(self, msg: str) -> None:
+        self.lines.append(str(msg))
+
+    def info(self, msg: str) -> None:
+        self.lines.append(str(msg))
+
+    def warning(self, msg: str) -> None:
+        self.lines.append("WARN " + str(msg))
+
+    def error(self, msg: str) -> None:
+        self.lines.append("ERR " + str(msg))
+
+
 @app.get("/api/debug/yt")
-def debug_yt(request: Request, url: str, client: str = "") -> dict[str, Any]:
+def debug_yt(request: Request, url: str, client: str = "", verbose: int = 0) -> dict[str, Any]:
     """Diagnostico (uso interno): testa um unico player_client do YouTube."""
     if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
         raise HTTPException(status_code=404, detail="Not Found")
@@ -276,18 +293,22 @@ def debug_yt(request: Request, url: str, client: str = "") -> dict[str, Any]:
     except InvalidUrl as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     engine = YtDlpEngine(settings)
+    logger = _CapLogger() if verbose else None
     started = time.time()
     try:
-        info = engine._probe_once(safe, client)
+        info = engine._probe_once(safe, client, logger)
     except Exception as exc:  # noqa: BLE001
-        return {
+        out: dict[str, Any] = {
             "ok": False,
             "client": client or "default",
             "seconds": round(time.time() - started, 1),
             "error": str(exc)[:600],
             "retryable": YtDlpEngine._retryable(str(exc)),
         }
-    return {
+        if logger is not None:
+            out["logs"] = logger.lines[-40:]
+        return out
+    result: dict[str, Any] = {
         "ok": True,
         "client": client or "default",
         "seconds": round(time.time() - started, 1),
@@ -295,6 +316,9 @@ def debug_yt(request: Request, url: str, client: str = "") -> dict[str, Any]:
         "heights": YtDlpEngine._heights(info),
         "formats": len(info.get("formats") or []),
     }
+    if logger is not None:
+        result["logs"] = logger.lines[-40:]
+    return result
 
 
 @app.get("/api/engines")

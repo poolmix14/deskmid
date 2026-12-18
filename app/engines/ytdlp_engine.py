@@ -237,17 +237,20 @@ class YtDlpEngine(Engine):
         )
 
     # ---------- API ----------
-    def _probe_once(self, url: str, client: str) -> dict[str, Any]:
+    def _probe_once(self, url: str, client: str, logger: Any = None) -> dict[str, Any]:
         import yt_dlp
 
         opts: dict[str, Any] = {
-            "quiet": True,
-            "no_warnings": True,
+            "quiet": logger is None,
+            "no_warnings": logger is None,
             "noplaylist": True,
             "skip_download": True,
             "socket_timeout": 30,
             "http_headers": {"User-Agent": self.settings.user_agent},
         }
+        if logger is not None:
+            opts["logger"] = logger
+            opts["verbose"] = True
         cookie_file = self._cookies_file()
         if cookie_file:
             opts["cookiefile"] = cookie_file
