@@ -43,6 +43,20 @@ def test_instagram_shortcode_invalido():
     assert "11" in str(exc.value)
 
 
+def test_instagram_share_link_e_resolvido(monkeypatch):
+    engine = InstagramEngine(settings)
+    chamadas = []
+    monkeypatch.setattr(
+        InstagramEngine, "_resolve_code", lambda self, url: chamadas.append(url) or "DhGVIcogp5O"
+    )
+    assert engine._shortcode("https://www.instagram.com/share/BAxyz123") == "DhGVIcogp5O"
+    assert chamadas and chamadas[0].endswith("/share/BAxyz123")
+    chamadas.clear()
+    with pytest.raises(Exception):
+        engine._shortcode("https://www.instagram.com/missionaria.geovanne/")
+    assert chamadas == []
+
+
 def test_erros_amigaveis_em_portugues():
     erro = friendly_error(
         "ERROR: [Instagram] DhBCX2sUVX: Instagram sent an empty media response. "

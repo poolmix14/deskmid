@@ -40,15 +40,40 @@ class InstagramEngine(Engine):
             return path
         return None
 
-    @staticmethod
-    def _shortcode(url: str) -> str:
-        match = CODE_RE.search(url or "")
-        if not match:
+    def _resolve_code(self, url: str) -> str | None:
+        """Resolve links curtos do Instagram (ex.: /share/...) seguindo redirecionamento."""
+        ua = getattr(self.settings, "user_agent", "") or (
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+        )
+        try:
+            with httpx.Client(
+                follow_redirects=True, timeout=20.0, headers={"User-Agent": ua}
+            ) as client:
+                resp = client.get(url)
+        except httpx.HTTPError:
+            return None
+        html = resp.text[:300000]
+        for candidate in (str(resp.url), html):
+            match = CODE_RE.search(candidate) or re.search(
+                r'"shortcode"\s*:\s*"([A-Za-z0-9_-]{11})"', candidate
+            )
+            if match:
+                return match.group(1)
+        return None
+
+    def _shortcode(self, url: str) -> str:
+        url = (url or "").strip()
+        match = CODE_RE.search(url)
+        code = match.group(1) if match else None
+        low = url.lower()
+        if not code and ("/share/" in low or "instagr.am/" in low):
+            code = self._resolve_code(url)
+        if not code:
             raise EngineError(
                 "Link do Instagram inválido: use o endereço completo do post "
                 "(https://www.instagram.com/p/... ou /reel/...)."
             )
-        code = match.group(1)
         if len(code) != 11:
             raise EngineError(
                 "Link do Instagram incompleto: o código do post tem 11 caracteres "
