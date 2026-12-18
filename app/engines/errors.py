@@ -24,6 +24,11 @@ RULES: list[tuple[str, str]] = [
         "(verificação anti-bot). Tente outro link ou aguarde um pouco.",
     ),
     (
+        r"no player url available|no video formats found|no formats found",
+        "O YouTube bloqueou o acesso automático a partir do servidor "
+        "(verificação anti-bot). Tente outro link ou aguarde um pouco.",
+    ),
+    (
         r"sign in to confirm|confirm your age|not a bot|captcha",
         "O site bloqueou o acesso automático (verificação anti-bot). "
         "Tente mais tarde ou use outro link.",

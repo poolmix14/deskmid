@@ -247,6 +247,7 @@ def health() -> dict[str, Any]:
         "data_dir": str(settings.data_path),
         "deno": bool(shutil.which("deno")),
         "cookies": bool(settings.cookies_path),
+        "debug": bool(settings.debug_token),
     }
 
 
@@ -255,6 +256,8 @@ def debug_yt(request: Request, url: str, client: str = "") -> dict[str, Any]:
     """Diagnostico (uso interno): testa um unico player_client do YouTube."""
     if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
         raise HTTPException(status_code=404, detail="Not Found")
+    if not _rate_ok("debug:" + _client_ip(request)):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto.")
     from .engines.ytdlp_engine import YtDlpEngine
 
     try:
