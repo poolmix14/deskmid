@@ -198,7 +198,7 @@
     word-break:break-word;white-space:pre-line;line-height:1.6;
   }
 
-  /* ---------- CTA FIXO (MOBILE) ---------- */
+  /* ---------- CTA FIXO ---------- */
   .cta{
     position:fixed;left:0;right:0;bottom:0;z-index:30;
     padding:10px calc(14px + var(--safe-r)) calc(10px + var(--safe-b)) calc(14px + var(--safe-l));
@@ -210,6 +210,10 @@
   }
   .cta .btn{width:100%;height:52px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:9px}
   .cta .btn::before{content:"↓";font-size:19px;font-weight:800}
+
+  /* CTA visível quando há resultado (mobile + desktop) */
+  body.has-result .cta{display:block}
+  body.has-result .wrap{padding-bottom:calc(96px + var(--safe-b))}
 
   .note{
     margin-top:12px;color:var(--mut2);font-size:11.5px;line-height:1.6;text-align:center;
@@ -229,8 +233,6 @@
     .appbar{padding-left:calc(14px + var(--safe-l));padding-right:calc(14px + var(--safe-r))}
     .brand b{font-size:16px}
     .quals{grid-template-columns:repeat(2,minmax(0,1fr))}
-    body.has-result .cta{display:block}
-    body.has-result .wrap{padding-bottom:calc(96px + var(--safe-b))}
   }
   @media (max-width:360px){
     .quals{grid-template-columns:1fr 1fr;gap:7px}
