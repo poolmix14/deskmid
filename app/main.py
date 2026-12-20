@@ -540,10 +540,11 @@ def debug_tt(request: Request, url: str, cdn: int = 1) -> dict[str, Any]:
     import httpx
     from urllib.parse import urlparse
 
+    from app.engines.tiktok_engine import _http_client
+
     engine = TikTokEngine(settings)
     results: list[dict[str, Any]] = []
-    timeout = httpx.Timeout(30.0, connect=10.0, read=45.0)
-    with httpx.Client(headers=engine._headers(), timeout=timeout, follow_redirects=True) as client:
+    with _http_client(engine._headers()) as client:
         for base in engine._providers():
             started = time.time()
             item: dict[str, Any] = {"provider": base}

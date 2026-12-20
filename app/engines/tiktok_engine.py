@@ -46,6 +46,51 @@ DEFAULT_PROVIDERS = (
 MODE_ORDER = ("max", "2160", "1440", "1080", "720", "480", "audio")
 
 
+class _CurlClient:
+    """Cliente httpx-like usando curl_cffi (TLS/HTTP2 de Chrome real).
+
+    O Cloudflare (tikwm/tiklydown) costuma devolver 403 para clientes Python
+    com TLS de OpenSSL puro quando a requisicao vem de IP de datacenter.
+    """
+
+    def __init__(self, headers: dict[str, str], timeout: float = 40.0) -> None:
+        from curl_cffi import requests as creq  # import tardio: opcional
+
+        self._creq = creq
+        self._headers = dict(headers)
+        self._timeout = timeout
+
+    def __enter__(self) -> "_CurlClient":
+        return self
+
+    def __exit__(self, *args: object) -> bool:
+        return False
+
+    def get(self, url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None, **kwargs: Any):
+        merged = dict(self._headers)
+        if headers:
+            merged.update(headers)
+        return self._creq.get(
+            url,
+            params=params,
+            headers=merged,
+            impersonate="chrome",
+            timeout=self._timeout,
+            allow_redirects=True,
+        )
+
+
+def _http_client(headers: dict[str, str]):
+    """curl_cffi quando instalado (passa pelo Cloudflare), senao httpx."""
+    try:
+        import curl_cffi  # noqa: F401
+
+        return _CurlClient(headers)
+    except Exception:  # noqa: BLE001
+        timeout = httpx.Timeout(30.0, connect=10.0, read=45.0)
+        return httpx.Client(headers=headers, timeout=timeout, follow_redirects=True)
+
+
 def is_tiktok(url: str) -> bool:
     try:
         host = (urlparse(url or "").netloc or "").lower()
@@ -245,8 +290,7 @@ class TikTokEngine(Engine):
         if not is_tiktok(url):
             raise EngineError("Link do TikTok invalido.")
         errors: list[str] = []
-        timeout = httpx.Timeout(30.0, connect=10.0, read=45.0)
-        with httpx.Client(headers=self._headers(), timeout=timeout, follow_redirects=True) as client:
+        with _http_client(self._headers()) as client:
             for base in self._providers():
                 started = time.time()
                 try:

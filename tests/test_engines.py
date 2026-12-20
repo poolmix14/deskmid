@@ -201,7 +201,7 @@ def test_tiktok_parse_tikwm(monkeypatch):
 
     from app.engines import tiktok_engine as tiktok_mod
 
-    monkeypatch.setattr(tiktok_mod.httpx, "Client", lambda *a, **k: _Client())
+    monkeypatch.setattr(tiktok_mod, "_http_client", lambda *a, **k: _Client())
     engine = TikTokEngine(settings)
     monkeypatch.setattr(engine, "_providers", lambda: ["https://www.tikwm.com"])
     info = engine._resolve("https://www.tiktok.com/@levantao.dedo.ai/video/7719236983674965300")
