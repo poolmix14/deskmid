@@ -289,12 +289,59 @@ def test_tiktok_relay_jina(monkeypatch):
     assert info["provider"] == "https://r.jina.ai"
 
 
+def test_tiktok_relay_translate_goog(monkeypatch):
+    import json
+
+    from app.engines import tiktok_engine as tiktok_mod
+    from app.engines.tiktok_engine import TikTokEngine
+
+    payload = {
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "title": "via google",
+            "duration": 12,
+            "play": "https://cdn/p.mp4",
+            "hdplay": "https://cdn/h.mp4",
+            "author": {"unique_id": "x"},
+            "images": None,
+        },
+    }
+
+    class _Resp:
+        status_code = 200
+        text = json.dumps(payload)
+
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, params=None, **kwargs):
+            assert url == "https://www-tikwm-com.translate.goog/api/"
+            assert params["url"] == "https://www.tiktok.com/@a/video/7719236983674965300"
+            assert params["hd"] == "1"
+            assert params["_x_tr_tl"] == "en"
+            return _Resp()
+
+    monkeypatch.setattr(tiktok_mod, "_http_client", lambda *a, **k: _Client())
+    engine = TikTokEngine(settings)
+    monkeypatch.setattr(engine, "_providers", lambda: ["https://www-tikwm-com.translate.goog"])
+    info = engine._resolve("https://www.tiktok.com/@a/video/7719236983674965300")
+    assert info["title"] == "via google"
+    assert info["hd_url"] == "https://cdn/h.mp4"
+    assert info["provider"] == "https://www-tikwm-com.translate.goog"
+
+
 def test_tiktok_providers_incluem_relay():
     from app.engines.tiktok_engine import TikTokEngine
 
     engine = TikTokEngine(settings)
     provs = engine._providers()
     assert provs[0] == "https://www.tikwm.com"
+    assert "https://www-tikwm-com.translate.goog" in provs
     assert "https://r.jina.ai" in provs
 
 

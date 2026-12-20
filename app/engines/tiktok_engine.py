@@ -6,6 +6,8 @@ permission to view this post" e o download falha. Este motor usa APIs publicas
 que fazem a assinatura do lado deles e devolvem URLs diretas do CDN:
 
   tikwm.com  -> /api/?url=<link>&hd=1     (play, hdplay, music)
+  *.translate.goog -> proxy do Google Tradutor: o Google busca o tikwm de
+                outro IP e devolve o JSON (funciona de IP de datacenter)
   r.jina.ai  -> relay gratuito do tikwm quando o Cloudflare bloqueia o IP
                 do servidor (o Jina busca o tikwm de outro IP)
   tiklydown  -> /api/download?url=<link>  (video.noWatermark, music)
@@ -41,6 +43,7 @@ TIKTOK_HOSTS = ("tiktok.com", "douyin.com", "iesdouyin.com")
 # Provedores na ordem de tentativa (sobrescreve com TIKTOK_PROVIDERS=url1,url2).
 DEFAULT_PROVIDERS = (
     "https://www.tikwm.com",
+    "https://www-tikwm-com.translate.goog",
     "https://r.jina.ai",
     "https://api.tiklydown.eu.org",
     "https://api.douyin.wtf",
@@ -220,6 +223,32 @@ class TikTokEngine(Engine):
             raise EngineError(f"HTTP {resp.status_code}")
         return self._parse_tikwm(resp.json(), base)
 
+    def _tikwm_via_gt(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
+        """tikwm via proxy do Google Tradutor (translate.goog).
+
+        O Google busca o tikwm de outro IP e devolve o JSON inteiro; e o
+        caminho que funciona a partir do IP de datacenter do Render, onde o
+        Cloudflare do tikwm responde 403.
+        """
+        resp = client.get(
+            f"{base}/api/",
+            params={
+                "url": url,
+                "hd": "1",
+                "_x_tr_sl": "auto",
+                "_x_tr_tl": "en",
+                "_x_tr_hl": "en",
+            },
+        )
+        if resp.status_code != 200:
+            raise EngineError(f"HTTP {resp.status_code}")
+        data = _extract_json(resp.text)
+        if data is None:
+            raise EngineError("resposta invalida do relay: " + _text(resp.text, 100).replace("\n", " "))
+        info = self._parse_tikwm(data, "https://www.tikwm.com")
+        info["provider"] = base
+        return info
+
     def _tikwm_via_jina(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
         """tikwm passando pelo Jina Reader (o Cloudflare do tikwm bloqueia IP de datacenter)."""
         target = "https://www.tikwm.com/api/?url=" + quote(url, safe="") + "&hd=1"
@@ -322,6 +351,8 @@ class TikTokEngine(Engine):
 
     def _call(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
         host = (urlparse(base).netloc or "").lower()
+        if "translate.goog" in host:
+            return self._tikwm_via_gt(base, url, client)
         if "jina.ai" in host:
             return self._tikwm_via_jina(base, url, client)
         if "tikwm" in host:
