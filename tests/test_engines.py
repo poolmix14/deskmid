@@ -30,7 +30,7 @@ def test_chain_starts_with_ytdlp():
 def test_describe_engines():
     described = describe_engines(settings)
     assert {e["name"] for e in described} == {
-        "yt-dlp", "invidious", "browser-instagram", "browser-fdownloader"
+        "yt-dlp", "invidious", "tiktok", "browser-instagram", "browser-fdownloader"
     }
 
 
@@ -143,8 +143,103 @@ def test_invidious_entra_na_cadeia_do_youtube(monkeypatch):
 
 
 def test_invidious_nao_entra_para_outros_sites():
-    chain = build_chain("https://www.tiktok.com/@a/video/1", settings)
+    chain = build_chain("https://x.com/user/status/123456", settings)
     assert [e.name for e in chain] == ["yt-dlp"]
+
+
+def test_tiktok_engine_supports_e_vai_primeiro():
+    from app.engines import TikTokEngine
+
+    engine = TikTokEngine(settings)
+    assert engine.supports("https://www.tiktok.com/@levantao.dedo.ai/video/7719236983674965300")
+    assert engine.supports("https://vm.tiktok.com/ZMabcdef/") is True
+    assert engine.supports("https://www.youtube.com/watch?v=abc") is False
+    chain = build_chain("https://www.tiktok.com/@levantao.dedo.ai/video/7719236983674965300", settings)
+    assert [e.name for e in chain] == ["tiktok", "yt-dlp"]
+
+
+def test_tiktok_parse_tikwm(monkeypatch):
+    import httpx
+
+    from app.engines.tiktok_engine import TikTokEngine
+
+    payload = {
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "id": "7719236983674965300",
+            "title": "video teste",
+            "duration": 86,
+            "size": 5893853,
+            "hd_size": 5893853,
+            "cover": "https://cdn/cover.jpg",
+            "play": "https://cdn/play.mp4",
+            "hdplay": "https://cdn/hd.mp4",
+            "music": "https://cdn/music.mp3",
+            "author": {"unique_id": "levantao.dedo.ai", "nickname": "Caoimhin"},
+            "images": None,
+        },
+    }
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return payload
+
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, params=None, **kwargs):
+            assert "tikwm" in url
+            assert params["hd"] == "1"
+            return _Resp()
+
+    from app.engines import tiktok_engine as tiktok_mod
+
+    monkeypatch.setattr(tiktok_mod.httpx, "Client", lambda *a, **k: _Client())
+    engine = TikTokEngine(settings)
+    monkeypatch.setattr(engine, "_providers", lambda: ["https://www.tikwm.com"])
+    info = engine._resolve("https://www.tiktok.com/@levantao.dedo.ai/video/7719236983674965300")
+    assert info["title"] == "video teste"
+    assert info["hd_url"] == "https://cdn/hd.mp4"
+    assert info["sd_url"] == "https://cdn/play.mp4"
+    assert info["heights"] == [1080, 720, 480]
+    assert info["uploader"] == "levantao.dedo.ai"
+
+    media = engine.probe("https://www.tiktok.com/@levantao.dedo.ai/video/7719236983674965300")
+    assert media.extra["heights"] == [1080, 720, 480]
+
+
+def test_tiktok_carrossel_de_fotos(tmp_path):
+    from app.engines.tiktok_engine import TikTokEngine
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return {"code": 0, "data": {"images": ["a", "b"], "title": "x"}}
+
+    class _Client:
+        def get(self, url, params=None, **kwargs):
+            return _Resp()
+
+    engine = TikTokEngine(settings)
+    try:
+        engine._tikwm("https://www.tikwm.com", "https://www.tiktok.com/@a/video/1", _Client())
+        raise AssertionError("deveria falhar")
+    except Exception as exc:  # noqa: BLE001
+        assert "carrossel" in str(exc)
+
+
+def test_tiktok_erro_amigavel():
+    assert "TikTok" in friendly_error("You do not have permission to view this post. Log into an account")
+    assert "TikTok" in friendly_error("Video not available, status code 10231;")
+    assert "carrossel" in friendly_error("Este link e um carrossel de fotos do TikTok, nao um video.")
 
 
 def test_to_mp3_creates_mp3(tmp_path):

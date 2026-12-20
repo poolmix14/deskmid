@@ -6,6 +6,21 @@ import re
 # (padrao de busca, mensagem amigavel)
 RULES: list[tuple[str, str]] = [
     (
+        r"you do not have permission to view this post|log into an account that has access",
+        "O TikTok pediu login para este vídeo (bloqueio anti-bot no servidor). "
+        "Tente de novo em instantes ou use outro link.",
+    ),
+    (
+        r"status code 10\d{3}|video not available, status code",
+        "O TikTok recusou este vídeo para o servidor (anti-bot). "
+        "Tente de novo em instantes ou use outro link.",
+    ),
+    (
+        r"tiktok.*(captcha|verify)|unable to extract webpage data|blocked by tiktok",
+        "O TikTok bloqueou o acesso automático a partir do servidor. "
+        "Tente de novo em instantes ou use outro link.",
+    ),
+    (
         r"empty media response",
         "Post do Instagram indisponível: não está acessível publicamente "
         "(pode estar privado, removido ou com o link copiado incompleto).",

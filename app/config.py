@@ -45,6 +45,7 @@ class Settings:
     proxy_url: str = os.getenv("PROXY_URL", "")
     ytdlp_clients: str = os.getenv("YTDLP_CLIENTS", "")
     invidious_urls: str = os.getenv("INVIDIOUS_URLS", "")
+    tiktok_providers: str = os.getenv("TIKTOK_PROVIDERS", "")
     debug_token: str = os.getenv("DEBUG_TOKEN", "deskmid-diag-2026")
 
     user_agent: str = os.getenv(

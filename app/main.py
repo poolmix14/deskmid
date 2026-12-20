@@ -28,7 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .engines import EngineError, InstagramEngine, InvidiousEngine, build_chain, describe_engines
+from .engines import EngineError, InstagramEngine, InvidiousEngine, TikTokEngine, build_chain, describe_engines
 from .engines.errors import friendly_error
 from .jobs import JobStore
 from .security import InvalidUrl, domain_of, safe_filename, validate_url
@@ -521,6 +521,65 @@ def debug_inv_detail(request: Request, url: str) -> dict[str, Any]:
         "video_id": vid,
         "total_instances": len(instances),
         "ok_count": ok_count,
+        "results": results,
+    }
+
+
+@app.get("/api/debug/tt")
+def debug_tt(request: Request, url: str, cdn: int = 1) -> dict[str, Any]:
+    """Diagnostico: testa cada provedor publico do TikTok a partir deste servidor."""
+    if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not _rate_ok("debug:" + _client_ip(request)):
+        raise HTTPException(status_code=429, detail="Limite de requisicoes por minuto.")
+    try:
+        safe = validate_url(url=url, allow_private_ips=settings.allow_private_ips)
+    except InvalidUrl as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    import httpx
+    from urllib.parse import urlparse
+
+    engine = TikTokEngine(settings)
+    results: list[dict[str, Any]] = []
+    timeout = httpx.Timeout(30.0, connect=10.0, read=45.0)
+    with httpx.Client(headers=engine._headers(), timeout=timeout, follow_redirects=True) as client:
+        for base in engine._providers():
+            started = time.time()
+            item: dict[str, Any] = {"provider": base}
+            try:
+                info = engine._call(base, safe, client)
+            except Exception as exc:  # noqa: BLE001
+                item.update(ok=False, seconds=round(time.time() - started, 2), error=str(exc)[:220])
+                results.append(item)
+                continue
+            item.update(
+                ok=True,
+                seconds=round(time.time() - started, 2),
+                title=str(info.get("title") or "")[:80],
+                heights=info.get("heights"),
+                hd=bool(info.get("hd_url")),
+                sd=bool(info.get("sd_url")),
+                duration=info.get("duration"),
+            )
+            if cdn and info.get("hd_url"):
+                try:
+                    head = client.get(
+                        info["hd_url"],
+                        headers={
+                            "User-Agent": settings.user_agent,
+                            "Accept": "*/*",
+                            "Referer": "https://www.tiktok.com/",
+                            "Range": "bytes=0-1023",
+                        },
+                    )
+                    item["cdn_status"] = head.status_code
+                    item["cdn_bytes"] = len(head.content)
+                except Exception as exc:  # noqa: BLE001
+                    item["cdn_error"] = str(exc)[:160]
+            results.append(item)
+    return {
+        "url_host": urlparse(safe).netloc,
         "results": results,
     }
 
