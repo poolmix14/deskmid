@@ -6,6 +6,8 @@ permission to view this post" e o download falha. Este motor usa APIs publicas
 que fazem a assinatura do lado deles e devolvem URLs diretas do CDN:
 
   tikwm.com  -> /api/?url=<link>&hd=1     (play, hdplay, music)
+  r.jina.ai  -> relay gratuito do tikwm quando o Cloudflare bloqueia o IP
+                do servidor (o Jina busca o tikwm de outro IP)
   tiklydown  -> /api/download?url=<link>  (video.noWatermark, music)
   douyin.wtf -> /api/hybrid/video_data    (video_data.nwm_video_url_HQ)
 
@@ -19,7 +21,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -39,6 +41,7 @@ TIKTOK_HOSTS = ("tiktok.com", "douyin.com", "iesdouyin.com")
 # Provedores na ordem de tentativa (sobrescreve com TIKTOK_PROVIDERS=url1,url2).
 DEFAULT_PROVIDERS = (
     "https://www.tikwm.com",
+    "https://r.jina.ai",
     "https://api.tiklydown.eu.org",
     "https://api.douyin.wtf",
 )
@@ -121,6 +124,29 @@ def _abs_url(base: str, value: Any) -> str:
     return raw
 
 
+def _extract_json(raw: str) -> dict[str, Any] | None:
+    """Extrai um objeto JSON de uma resposta (o relay Jina prefixa titulo/URL)."""
+    text = (raw or "").strip()
+    if not text:
+        return None
+    try:
+        data = json.loads(text)
+        if isinstance(data, dict):
+            return data
+    except Exception:  # noqa: BLE001
+        pass
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            data = json.loads(text[start : end + 1])
+            if isinstance(data, dict):
+                return data
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
 def _height_from_url(url: str) -> int:
     """Alguns provedores trazem a altura no proprio nome/URL do arquivo."""
     m = re.search(r"(?:^|[/_.-])(\d{3,4})p(?:[/_.-]|$)", url or "")
@@ -150,11 +176,7 @@ class TikTokEngine(Engine):
         }
 
     # ------------------------------------------------------------------ providers
-    def _tikwm(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
-        resp = client.get(f"{base}/api/", params={"url": url, "hd": "1"})
-        if resp.status_code != 200:
-            raise EngineError(f"HTTP {resp.status_code}")
-        data = resp.json()
+    def _parse_tikwm(self, data: Any, base: str) -> dict[str, Any]:
         if not isinstance(data, dict):
             raise EngineError("resposta invalida")
         if _num(data.get("code")) != 0:
@@ -191,6 +213,30 @@ class TikTokEngine(Engine):
             "heights": heights,
             "provider": base,
         }
+
+    def _tikwm(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
+        resp = client.get(f"{base}/api/", params={"url": url, "hd": "1"})
+        if resp.status_code != 200:
+            raise EngineError(f"HTTP {resp.status_code}")
+        return self._parse_tikwm(resp.json(), base)
+
+    def _tikwm_via_jina(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
+        """tikwm passando pelo Jina Reader (o Cloudflare do tikwm bloqueia IP de datacenter)."""
+        target = "https://www.tikwm.com/api/?url=" + quote(url, safe="") + "&hd=1"
+        resp = client.get(
+            base.rstrip("/") + "/" + target,
+            headers={"x-return-format": "text", "Accept": "text/plain"},
+        )
+        if resp.status_code != 200:
+            raise EngineError(f"HTTP {resp.status_code}")
+        data = _extract_json(resp.text)
+        if data is not None and "code" not in data and isinstance(data.get("content"), str):
+            data = _extract_json(data["content"])
+        if data is None:
+            raise EngineError("resposta invalida do relay: " + _text(resp.text, 100).replace("\n", " "))
+        info = self._parse_tikwm(data, "https://www.tikwm.com")
+        info["provider"] = base
+        return info
 
     def _tiklydown(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
         resp = client.get(f"{base}/api/download", params={"url": url})
@@ -276,6 +322,8 @@ class TikTokEngine(Engine):
 
     def _call(self, base: str, url: str, client: httpx.Client) -> dict[str, Any]:
         host = (urlparse(base).netloc or "").lower()
+        if "jina.ai" in host:
+            return self._tikwm_via_jina(base, url, client)
         if "tikwm" in host:
             return self._tikwm(base, url, client)
         if "tiklydown" in host:

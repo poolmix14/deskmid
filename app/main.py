@@ -526,7 +526,7 @@ def debug_inv_detail(request: Request, url: str) -> dict[str, Any]:
 
 
 @app.get("/api/debug/tt")
-def debug_tt(request: Request, url: str, cdn: int = 1) -> dict[str, Any]:
+def debug_tt(request: Request, url: str, cdn: int = 1, providers: str = "") -> dict[str, Any]:
     """Diagnostico: testa cada provedor publico do TikTok a partir deste servidor."""
     if not settings.debug_token or request.headers.get("x-debug") != settings.debug_token:
         raise HTTPException(status_code=404, detail="Not Found")
@@ -544,8 +544,15 @@ def debug_tt(request: Request, url: str, cdn: int = 1) -> dict[str, Any]:
 
     engine = TikTokEngine(settings)
     results: list[dict[str, Any]] = []
+    bases = [p.strip().rstrip("/") for p in providers.split(",") if p.strip()] or engine._providers()
+    cdn_headers = {
+        "User-Agent": settings.user_agent,
+        "Accept": "*/*",
+        "Referer": "https://www.tiktok.com/",
+        "Range": "bytes=0-1023",
+    }
     with _http_client(engine._headers()) as client:
-        for base in engine._providers():
+        for base in bases:
             started = time.time()
             item: dict[str, Any] = {"provider": base}
             try:
@@ -565,19 +572,20 @@ def debug_tt(request: Request, url: str, cdn: int = 1) -> dict[str, Any]:
             )
             if cdn and info.get("hd_url"):
                 try:
-                    head = client.get(
-                        info["hd_url"],
-                        headers={
-                            "User-Agent": settings.user_agent,
-                            "Accept": "*/*",
-                            "Referer": "https://www.tiktok.com/",
-                            "Range": "bytes=0-1023",
-                        },
-                    )
+                    with httpx.Client(
+                        timeout=httpx.Timeout(30.0, connect=10.0), follow_redirects=True
+                    ) as hc:
+                        head = hc.get(info["hd_url"], headers=cdn_headers)
                     item["cdn_status"] = head.status_code
                     item["cdn_bytes"] = len(head.content)
                 except Exception as exc:  # noqa: BLE001
                     item["cdn_error"] = str(exc)[:160]
+                try:
+                    head2 = client.get(info["hd_url"], headers=cdn_headers)
+                    item["cdn_curl_status"] = head2.status_code
+                    item["cdn_curl_bytes"] = len(head2.content)
+                except Exception as exc:  # noqa: BLE001
+                    item["cdn_curl_error"] = str(exc)[:160]
             results.append(item)
     return {
         "url_host": urlparse(safe).netloc,

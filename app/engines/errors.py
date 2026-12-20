@@ -6,6 +6,11 @@ import re
 # (padrao de busca, mensagem amigavel)
 RULES: list[tuple[str, str]] = [
     (
+        r"nao foi poss[íi]vel ler este v[íi]deo do tiktok|não foi poss[íi]vel ler este v[íi]deo do tiktok",
+        "Não foi possível ler este vídeo do TikTok agora. "
+        "Tente de novo em instantes ou use outro link.",
+    ),
+    (
         r"you do not have permission to view this post|log into an account that has access",
         "O TikTok pediu login para este vídeo (bloqueio anti-bot no servidor). "
         "Tente de novo em instantes ou use outro link.",

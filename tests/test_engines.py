@@ -240,6 +240,71 @@ def test_tiktok_erro_amigavel():
     assert "TikTok" in friendly_error("You do not have permission to view this post. Log into an account")
     assert "TikTok" in friendly_error("Video not available, status code 10231;")
     assert "carrossel" in friendly_error("Este link e um carrossel de fotos do TikTok, nao um video.")
+    limpo = friendly_error("Nao foi possivel ler este video do TikTok agora (www.tikwm.com: HTTP 403)")
+    assert limpo.startswith("Não foi possível ler este vídeo do TikTok")
+    assert "tikwm" not in limpo
+
+
+def test_tiktok_relay_jina(monkeypatch):
+    import json
+
+    from app.engines import tiktok_engine as tiktok_mod
+    from app.engines.tiktok_engine import TikTokEngine
+
+    payload = {
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "title": "via relay",
+            "duration": 10,
+            "play": "https://v19.tiktokcdn-us.com/play.mp4",
+            "hdplay": "https://v19.tiktokcdn-us.com/hd.mp4",
+            "author": {"unique_id": "u"},
+            "images": None,
+        },
+    }
+
+    class _Resp:
+        status_code = 200
+        text = "Title: \n\nURL Source: https://www.tikwm.com/\n\nMarkdown Content:\n" + json.dumps(payload)
+
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, params=None, headers=None, **kwargs):
+            assert url.startswith("https://r.jina.ai/https://www.tikwm.com/api/?url=")
+            assert headers["x-return-format"] == "text"
+            return _Resp()
+
+    monkeypatch.setattr(tiktok_mod, "_http_client", lambda *a, **k: _Client())
+    engine = TikTokEngine(settings)
+    monkeypatch.setattr(engine, "_providers", lambda: ["https://r.jina.ai"])
+    info = engine._resolve("https://www.tiktok.com/@a/video/7719236983674965300")
+    assert info["title"] == "via relay"
+    assert info["hd_url"] == "https://v19.tiktokcdn-us.com/hd.mp4"
+    assert info["provider"] == "https://r.jina.ai"
+
+
+def test_tiktok_providers_incluem_relay():
+    from app.engines.tiktok_engine import TikTokEngine
+
+    engine = TikTokEngine(settings)
+    provs = engine._providers()
+    assert provs[0] == "https://www.tikwm.com"
+    assert "https://r.jina.ai" in provs
+
+
+def test_extract_json_de_texto_com_prefixo():
+    from app.engines.tiktok_engine import _extract_json
+
+    assert _extract_json('{"code": 0}') == {"code": 0}
+    assert _extract_json('Title: x\nMarkdown Content:\n{"code":0,"data":{}}') == {"code": 0, "data": {}}
+    assert _extract_json("") is None
+    assert _extract_json("sem json aqui") is None
 
 
 def test_to_mp3_creates_mp3(tmp_path):
