@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -44,10 +45,17 @@ TIKTOK_HOSTS = ("tiktok.com", "douyin.com", "iesdouyin.com")
 DEFAULT_PROVIDERS = (
     "https://www.tikwm.com",
     "https://www-tikwm-com.translate.goog",
+    "https://tikwm-com.translate.goog",
     "https://r.jina.ai",
     "https://api.tiklydown.eu.org",
     "https://api.douyin.wtf",
 )
+
+# Cache curto do resolve: analisar e depois baixar repetem a mesma URL, e o
+# relay translate.goog demora ~6 s e tem limite de requisicoes por IP.
+_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_CACHE_TTL_S = 180.0
+_CACHE_LOCK = threading.Lock()
 
 MODE_ORDER = ("max", "2160", "1440", "1080", "720", "480", "audio")
 
@@ -230,16 +238,17 @@ class TikTokEngine(Engine):
         caminho que funciona a partir do IP de datacenter do Render, onde o
         Cloudflare do tikwm responde 403.
         """
-        resp = client.get(
-            f"{base}/api/",
-            params={
-                "url": url,
-                "hd": "1",
-                "_x_tr_sl": "auto",
-                "_x_tr_tl": "en",
-                "_x_tr_hl": "en",
-            },
-        )
+        params = {
+            "url": url,
+            "hd": "1",
+            "_x_tr_sl": "auto",
+            "_x_tr_tl": "en",
+            "_x_tr_hl": "en",
+        }
+        resp = client.get(f"{base}/api/", params=params)
+        if resp.status_code == 429:
+            time.sleep(1.5)
+            resp = client.get(f"{base}/api/", params=params)
         if resp.status_code != 200:
             raise EngineError(f"HTTP {resp.status_code}")
         data = _extract_json(resp.text)
@@ -368,6 +377,13 @@ class TikTokEngine(Engine):
         """Metadados + URLs diretas, tentando cada provedor na ordem."""
         if not is_tiktok(url):
             raise EngineError("Link do TikTok invalido.")
+        with _CACHE_LOCK:
+            hit = _CACHE.get(url)
+        if hit and time.time() - hit[0] < _CACHE_TTL_S:
+            cached = dict(hit[1])
+            if log:
+                log(f"tiktok: metadados em cache ({urlparse(cached.get('provider') or '').netloc})")
+            return cached
         errors: list[str] = []
         with _http_client(self._headers()) as client:
             for base in self._providers():
@@ -382,6 +398,8 @@ class TikTokEngine(Engine):
                     continue
                 if log:
                     log(f"tiktok: metadados via {urlparse(base).netloc} em {time.time() - started:.1f}s")
+                with _CACHE_LOCK:
+                    _CACHE[url] = (time.time(), dict(info))
                 return info
         detail = "; ".join(errors[:3]) or "sem provedor"
         raise EngineError("Nao foi possivel ler este video do TikTok agora (" + detail + ").")

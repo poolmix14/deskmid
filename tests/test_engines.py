@@ -12,6 +12,15 @@ def _reset_youtube_block():
     YtDlpEngine._youtube_blocked_until = 0.0
 
 
+@pytest.fixture(autouse=True)
+def _reset_tiktok_cache():
+    from app.engines import tiktok_engine as _tiktok_mod
+
+    _tiktok_mod._CACHE.clear()
+    yield
+    _tiktok_mod._CACHE.clear()
+
+
 def test_ytdlp_available():
     assert YtDlpEngine(settings).available() is True
 
@@ -342,7 +351,51 @@ def test_tiktok_providers_incluem_relay():
     provs = engine._providers()
     assert provs[0] == "https://www.tikwm.com"
     assert "https://www-tikwm-com.translate.goog" in provs
+    assert "https://tikwm-com.translate.goog" in provs
     assert "https://r.jina.ai" in provs
+
+
+def test_tiktok_cache_resolve(monkeypatch):
+    import json
+
+    from app.engines import tiktok_engine as tiktok_mod
+    from app.engines.tiktok_engine import TikTokEngine
+
+    payload = {
+        "code": 0,
+        "data": {
+            "title": "cache",
+            "duration": 5,
+            "play": "https://cdn/p.mp4",
+            "hdplay": "https://cdn/h.mp4",
+            "author": {"unique_id": "x"},
+            "images": None,
+        },
+    }
+    calls = {"n": 0}
+
+    class _Resp:
+        status_code = 200
+        text = json.dumps(payload)
+
+    class _Client:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, params=None, **kwargs):
+            calls["n"] += 1
+            return _Resp()
+
+    monkeypatch.setattr(tiktok_mod, "_http_client", lambda *a, **k: _Client())
+    engine = TikTokEngine(settings)
+    monkeypatch.setattr(engine, "_providers", lambda: ["https://www-tikwm-com.translate.goog"])
+    url = "https://www.tiktok.com/@cache/video/7719236983674965399"
+    engine.probe(url)
+    engine.probe(url)
+    assert calls["n"] == 1
 
 
 def test_extract_json_de_texto_com_prefixo():
